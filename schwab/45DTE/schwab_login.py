@@ -74,7 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     for i, acct in enumerate(accounts):
         number = str(acct.get("accountNumber", ""))
         print(f"  index {i}: ...{number[-4:]}")
-    print("Set SCHWAB_ACCOUNT_INDEX in .env or config to pick the trading account (default 0).")
+    print("Choose the account this bot trades:  python schwab_select_account.py   "
+          "(it writes SCHWAB_ACCOUNT_LAST4 and SCHWAB_ACCOUNT_INDEX into this folder's .env).")
     return 0
 
 

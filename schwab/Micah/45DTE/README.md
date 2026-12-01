@@ -19,7 +19,8 @@ folder (never commit it; `.gitignore` already excludes it). The values:
 SCHWAB_APP_KEY=...
 SCHWAB_APP_SECRET=...
 SCHWAB_CALLBACK_URL=https://127.0.0.1:8080
-SCHWAB_ACCOUNT_INDEX=0
+SCHWAB_ACCOUNT_INDEX=0     # filled in by: python schwab_select_account.py
+SCHWAB_ACCOUNT_LAST4=      # filled in by: python schwab_select_account.py  (the bot trades the account with these digits)
 SCHWAB_MODE=sim            # sim | dry_run | live (see "Paper simulation")
 SIM_STARTING_EQUITY=30000  # simulated account size in sim mode
 SCHWAB_LIVE_ORDERS=false   # live mode only: true -> REAL orders are submitted
@@ -29,6 +30,12 @@ Then make sure the login this folder uses exists (refresh tokens last 7 days): `
 (renew it from `schwab\Micah\0dte`); `schwab\Ronnie\45DTE` keeps its own: run `python schwab_login.py` here. See `schwab\README.md`.
 
 `config_45dte.py` reads these with `os.getenv`; it contains no literal keys.
+
+Pick the account with the selector (1 Dec 2026): `python schwab_select_account.py` lists the accounts this folder's login can see,
+asks which one, makes you type its last 4 digits from the table, and writes `SCHWAB_ACCOUNT_LAST4` and `SCHWAB_ACCOUNT_INDEX` into
+this folder's `.env` in place (every other line is kept). `--list` only prints the table; `--show` prints what `.env` names now.
+An account another person's folder already trades is refused (`--allow-shared-account` overrides). Restart the bot after choosing:
+a running bot keeps the account it started with. The start-of-day report must show the same digits.
 
 ## Run
 

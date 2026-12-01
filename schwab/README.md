@@ -3,9 +3,9 @@
 | Folder | Bot | Schwab login | Token file it uses | Account |
 |---|---|---|---|---|
 | `Micah\0dte` | 0DTE (B + F) | A | its own `token.json` (this IS login A) | chosen with `schwab_select_account.py` |
-| `Micah\45DTE` | 45DTE | A | the newest login-A token (same app key as `Micah\0dte`) | `SCHWAB_ACCOUNT_LAST4` (+ `SCHWAB_ACCOUNT_INDEX`) in `.env` |
+| `Micah\45DTE` | 45DTE | A | the newest login-A token (same app key as `Micah\0dte`) | `SCHWAB_ACCOUNT_LAST4` in `.env`, written by `schwab_select_account.py` |
 | `Dawson\0dte` | 0DTE (B + F) | A | the newest login-A token (same app key) | chosen with `schwab_select_account.py` |
-| `Ronnie\45DTE` | 45DTE | B | its own `token.json` (its own app key) | `SCHWAB_ACCOUNT_LAST4` (+ `SCHWAB_ACCOUNT_INDEX`) in `.env` |
+| `Ronnie\45DTE` | 45DTE | B | its own `token.json` (its own app key) | `SCHWAB_ACCOUNT_LAST4` in `.env`, written by `schwab_select_account.py` |
 | `45DTE` | 45DTE **paper** (sim) | A | the newest login-A token (same app key) | reads only; `SCHWAB_ACCOUNT_INDEX` in `.env` |
 
 `schwab\45DTE` is the original paper-trading 45DTE bot, kept where it always was (`SCHWAB_MODE=sim`); `Micah\45DTE` is the one that
@@ -26,10 +26,12 @@ can go live. They are the same code.
 - **One bot per account.** `Micah\0dte` and `Dawson\0dte` must select DIFFERENT accounts (login A lists both). The selector refuses an
   account another person folder already trades, and a live bot on a shared account keeps managing what it holds but refuses NEW orders
   (`SCHWAB_ALLOW_SHARED_ACCOUNT=true` in `.env` overrides). Never copy `selected_account.json`, `.env` or `logs\` between person folders.
-- **The 45DTE bots have no selector.** Put the account's last 4 digits in `SCHWAB_ACCOUNT_LAST4`: the bot trades the account with those
-  digits and only warns when `SCHWAB_ACCOUNT_INDEX` (a position in Schwab's list, counted from 0) disagrees. To see login A's list without a
-  new login: in `Micah\0dte` run `python schwab_select_account.py`, read the table, press Enter (nothing changes); its `#` column counts
-  from 1, so the index is that number MINUS 1.
+- **The 45DTE bots trade by the last 4 digits.** The bot trades the account whose number ends in `SCHWAB_ACCOUNT_LAST4` and only warns
+  when `SCHWAB_ACCOUNT_INDEX` (a position in Schwab's list, counted from 0) disagrees. Since 1 Dec 2026 the 45DTE folders have their
+  own selector: `python schwab_select_account.py` (run in the bot's folder) lists the accounts that folder's login can see, asks which
+  one, makes you type its last 4 digits, and writes both lines into that folder's `.env` in place. It refuses an account another
+  person's folder already trades (a 45DTE `.env` or a 0DTE `selected_account.json`); the same person's 0DTE and 45DTE on one account is
+  the normal layout. `--list` only shows the table, `--show` what `.env` names now. Restart the bot after choosing.
 - **No quotes around paths in `.env`.** `"..\0dte\token.json"` turns `\t` into a hidden TAB and the path silently breaks.
 - **Code is identical.** `Dawson\0dte` is a byte-for-byte clone of `Micah\0dte`; `Ronnie\45DTE` and the paper `45DTE` of `Micah\45DTE`. Edit Micah's copy (or the
   Alpaca copy for shared strategy files, then copy it to Micah's), then run `python tools\check_sync.py --apply-clones` to push the change to
@@ -64,9 +66,9 @@ bot stopped (Ctrl+C), in order:
 6. Run `python tools\schwab_token_check.py`. Every routing line (the `schwab\...` and `Alpaca\0DTE` lines) must read `[  ok  ]`. The
    `login B` token line reads `[MISSING]` and the command exits 1 until step 7 is done -- expected at this point.
 7. Log in once from `schwab\Micah\0dte` (`python schwab_login.py --force`) and pick Micah's account; then in `schwab\Dawson\0dte` run
-   `python schwab_select_account.py` and pick Dawson's (it refuses Micah's). Log in for B from `schwab\Ronnie\45DTE`: the login prints
-   `index N: ...last4` for every account -- copy Ronnie's index and last 4 digits into `schwab\Ronnie\45DTE\.env`. Run the token check again:
-   everything `[  ok  ]`, exit code 0.
+   `python schwab_select_account.py` and pick Dawson's (it refuses Micah's). Log in for B from `schwab\Ronnie\45DTE`, then in that
+   folder run `python schwab_select_account.py` and pick Ronnie's account (it writes `SCHWAB_ACCOUNT_LAST4` and `SCHWAB_ACCOUNT_INDEX`
+   into `schwab\Ronnie\45DTE\.env`). Run the token check again: everything `[  ok  ]`, exit code 0.
 8. Start each bot once and read its start-of-day report. A 0DTE bot prints `Schwab token: OK -- token is N days old ...` and, in dry_run or
    live, `Account: ...1234 (TYPE) [selected] -- ...`; a 45DTE bot prints `account ...1234 | token <file> | equity ...`. The last 4 digits and
    the token file must be the folder's own, as in the table above.

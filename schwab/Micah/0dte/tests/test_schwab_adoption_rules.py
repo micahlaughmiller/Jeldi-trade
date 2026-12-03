@@ -96,3 +96,17 @@ def test_schwab_runs_the_orb_machine_on_2_minute_candles_and_confirms_a_break_by
     finally:
         mp.undo()
     assert signal == (strategy.BULLISH, t(9, 48), strategy.MOMENTUM)
+
+
+def test_schwab_waits_10_minutes_after_any_close_before_any_strategy_opens_again():
+    """2026-12-03 (Micah: "after the close of any trade i want to wait 10 min before opening another"): on the shipped Schwab config an F
+    close at 10:30 holds B (and F) until 10:40; the Alpaca paper config keeps the knob off."""
+    from datetime import datetime
+    from risk_manager import RiskManager
+    assert config.POST_CLOSE_COOLDOWN_MIN == 10
+    rm = RiskManager(10_000)
+    t = lambda h, m, s=0: datetime(2026, 12, 3, h, m, s, tzinfo=config.ET)
+    rm.record_trade("F", 40.0, {"strategy": "F", "pnl": 40.0, "exit_time": t(10, 30), "setup": "ORB", "root": "AAPL"})
+    assert rm.trading_allowed("B", now=t(10, 35), setup="ORB") == (False, "POST_CLOSE_COOLDOWN until 10:40:00 (F closed 10:30:00)")
+    assert rm.trading_allowed("F", now=t(10, 39, 59), setup="ORB")[0] is False
+    assert rm.trading_allowed("B", now=t(10, 40), setup="ORB") == (True, "OK")

@@ -92,6 +92,14 @@ class DayState:
     def for_strategy(self, strat: str) -> StrategyState:
         return self.strategies.setdefault(strat, StrategyState())
 
+    def last_exit_any(self) -> tuple[str, str] | None:
+        """(strategy, exit time iso) of the LATEST close booked today across every strategy, or None (nothing closed yet)."""
+        latest: tuple[str, str] | None = None
+        for name, s in self.strategies.items():
+            if s.last_exit and (latest is None or datetime.fromisoformat(s.last_exit) > datetime.fromisoformat(latest[1])):
+                latest = (name, s.last_exit)
+        return latest
+
     @property
     def trades_today(self) -> int:
         return sum(s.trades_today for s in self.strategies.values())
@@ -207,6 +215,19 @@ class RiskManager:
             resume = datetime.fromisoformat(s.manual_cooldown_until)
             if now < resume:
                 return False, f"{strat}: MANUAL_CLOSE cooldown until {resume.astimezone(config.ET).strftime('%H:%M:%S')}"
+        # 2026-12-03 (Micah: "after the close of any trade I want to wait 10 min before opening another"): a bot-wide pause after
+        # EVERY close -- whatever strategy closed, whatever strategy wants in, whichever setup. The per-strategy COOLDOWN_MIN below
+        # only holds the same setup of the same strategy. A hand-close counts too (its booked exit time). 0 / None = off (Alpaca paper).
+        pause = getattr(config, "POST_CLOSE_COOLDOWN_MIN", 0) or 0
+        if pause and now is not None:
+            last = self.state.last_exit_any()
+            if last is not None:
+                closed_by, exit_at = last
+                exit_dt = datetime.fromisoformat(exit_at)
+                until = exit_dt + timedelta(minutes=pause)
+                if now < until:
+                    return False, (f"POST_CLOSE_COOLDOWN until {until.astimezone(config.ET).strftime('%H:%M:%S')} "
+                                   f"({closed_by} closed {exit_dt.astimezone(config.ET).strftime('%H:%M:%S')})")
         cooldown = limit(strat, "COOLDOWN_MIN", 0)
         same_setup = setup is None or s.last_exit_setup is None or setup == s.last_exit_setup
         if cooldown and now is not None and s.last_exit and same_setup:

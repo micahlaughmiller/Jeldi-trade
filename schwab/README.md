@@ -205,3 +205,16 @@ the momentum confirm at 09:55, and a pullback entry at 10:00 or later.
   floor once +0.20 has shown.
 - Guard test: `tests/test_schwab_adoption_rules.py` fires a MOMENTUM signal at 09:50 on the real config. The shared suite pins
   5m / 6 (`tests/conftest.py`).
+
+## 10 minutes after any close before the next entry (3 Dec 2026)
+
+Micah: "after the close of any trade I want to wait 10 min before opening another. This is for 0DTE."
+
+- `POST_CLOSE_COOLDOWN_MIN = 10` in the Schwab 0DTE configs (Micah and Dawson; Alpaca paper: 0 = off). After ANY position closes,
+  whatever strategy closed it (B, C or F) and however it closed (target, trail, stop, hard stop, by hand), NO strategy opens a new
+  position until 10 minutes after the booked exit time. It is bot-wide: unlike `COOLDOWN_MIN` in `LIMITS_BY_STRATEGY`, which only
+  holds the same setup of the same strategy.
+- The skip reason in the log and the day's skip summary is `POST_CLOSE_COOLDOWN until HH:MM:SS (<strategy> closed HH:MM:SS)`.
+- The exit times live in the saved day state, so the pause survives a restart. F does not keep a signal waiting through it (it
+  re-signals on its own rules), and a continuation re-entry for B waits like any other entry.
+- Guard test: `tests/test_schwab_adoption_rules.py`; the shared rule test is `tests/test_risk.py` (the shared suite pins the knob off).

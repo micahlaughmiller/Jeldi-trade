@@ -35,6 +35,14 @@ def _pin_open_position_cap_off(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _pin_post_close_cooldown_off(request, monkeypatch):
+    """2026-12-03: Schwab live pauses every strategy for 10 minutes after any close (POST_CLOSE_COOLDOWN_MIN); the shared suite
+    predates it and runs with it off. Tests of the pause set it themselves; the real-config modules use the shipped value."""
+    if request.module.__name__ not in REAL_CONFIG_MODULES:
+        monkeypatch.setattr(config, "POST_CLOSE_COOLDOWN_MIN", 0, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _pin_total_trade_cap_off(request, monkeypatch):
     """The shared suite predates the 2026-10-07 one-cap-for-all-strategies rule (MAX_TRADES_TOTAL_PER_DAY = 5), so it
     runs with the total cap off; tests of the cap set it themselves and test_session_limits uses the real value."""

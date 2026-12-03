@@ -78,6 +78,8 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
                                 "break of the 15-minute range is confirmed by about 09:50 ET (Alpaca keeps 5m)"),
         "ORB_SETUP_TIMEOUT_CANDLES": ("6", "15", "2026-11-24: Schwab live: 15 x 2-minute candles, the same 30-minute window as "
                                       "Alpaca's 6 x 5-minute"),
+        "POST_CLOSE_COOLDOWN_MIN": ("0", "10", "2026-12-03: Schwab live: 10 minutes after ANY close before ANY strategy opens again "
+                                    "(Micah: 'after the close of any trade i want to wait 10 min before opening another'); Alpaca paper: off"),
         "MAX_TRADES_PER_DAY": ("5", "3", "2026-11-12: Schwab live: 3 trades a day per strategy (Alpaca 5)"),
         "MAX_TRADES_TOTAL_PER_DAY": ("None", "3", "2026-11-12: Schwab live: 3 trades a day across every strategy together (Alpaca: off)"),
         "MAX_CONSECUTIVE_LOSSES": ("5", "2", "2026-11-12: Schwab live: 2 consecutive losses stop the day (Alpaca 5)"),

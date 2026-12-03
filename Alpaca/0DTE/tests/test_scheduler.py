@@ -1047,6 +1047,7 @@ def test_skip_code_maps_reasons_to_stable_codes():
         "not filled (canceled) EM 42.00": "NOT_FILLED", "broker error boom": "BROKER_ERROR",
         "MAX_TRADES_PER_DAY (5)": "MAX_TRADES_PER_DAY", "MAX_CONSECUTIVE_LOSSES (3)": "MAX_CONSECUTIVE_LOSSES",
         "COOLDOWN until 10:30": "COOLDOWN", "MANUAL_CLOSE cooldown until 10:22:15": "MANUAL_CLOSE_COOLDOWN",
+        "POST_CLOSE_COOLDOWN until 10:40:00 (B closed 10:30:00)": "POST_CLOSE_COOLDOWN",
         "DAILY_LOSS_LIMIT realized=-1000.00": "DAILY_LOSS_LIMIT", "DAY_GATE ER=0.10 < 0.15 (choppy) EM 42.00": "DAY_GATE",
         "B_NO_STRIKE_IN_RANGE EM 42.00": "B_NO_STRIKE_IN_RANGE", "NO_EXPECTED_MOVE": "NO_EXPECTED_MOVE",
         "STRIKE_COLLISION 7565/7560P already open under A": "STRIKE_COLLISION", "": "UNKNOWN",

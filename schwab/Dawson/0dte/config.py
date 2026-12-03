@@ -183,6 +183,10 @@ EXIT_BB_TOUCH_PCT_B = 0.95
 # After a position is recognized as closed by hand, that strategy takes no new entry for this long
 # (a deliberate cool-down), then is ready to open again.
 MANUAL_CLOSE_COOLDOWN_SEC = 120
+# 2026-12-03 (Micah: "after the close of any trade I want to wait 10 min before opening another"): minutes after ANY close
+# (any strategy, any setup, hand-closes included) before ANY strategy may open again. Bot-wide, unlike the per-strategy
+# same-setup COOLDOWN_MIN in LIMITS_BY_STRATEGY. The skip reason is POST_CLOSE_COOLDOWN. 0 = off.
+POST_CLOSE_COOLDOWN_MIN = 10           # Schwab live: 10 minutes (Alpaca paper: 0)
 # Create logs/MANUAL_HOLD (every persona) or logs/MANUAL_HOLD_<NAME> (one persona) and the bot sends
 # NO closes -- stops, targets and floors stand down (and the force-close too, if
 # MANUAL_HOLD_DELAYS_FORCE_CLOSE) -- until the file is deleted. Hand-closes are still detected and booked. Remember to delete it.

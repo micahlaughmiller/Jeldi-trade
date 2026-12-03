@@ -359,3 +359,27 @@ def test_the_equity_basis_is_unchanged_and_ignores_own_open_pnl(monkeypatch):
     assert rm.trading_allowed("B", equity=9_001.0, own_open_pnl=-5_000.0) == (True, "OK")
     ok, reason = rm.trading_allowed("B", equity=9_000.0)
     assert ok is False and reason == "DAILY_LOSS_LIMIT equity=9000.00 start=10000.00"
+
+
+def test_post_close_cooldown_pauses_every_strategy_after_any_close(monkeypatch):
+    """2026-12-03 (Micah): 10 minutes after ANY close before ANY strategy opens again -- bot-wide, unlike A's same-setup COOLDOWN_MIN."""
+    import config
+    monkeypatch.setattr(config, "POST_CLOSE_COOLDOWN_MIN", 10, raising=False)
+    rm = RiskManager(10_000)
+    assert rm.trading_allowed("B", now=et(10, 0)) == (True, "OK")                       # nothing closed yet: no pause
+    rm.record_trade("A", 25.0, {"strategy": "A", "pnl": 25.0, "exit_time": et(10, 30), "setup": "ORB"})
+    blocked = (False, "POST_CLOSE_COOLDOWN until 10:40:00 (A closed 10:30:00)")
+    assert rm.trading_allowed("B", now=et(10, 30, 1), setup="ON_BREAK") == blocked       # another strategy, another setup: still paused
+    assert rm.trading_allowed("A", now=et(10, 39, 59), setup="ORB") == blocked
+    assert rm.trading_allowed("B", now=et(10, 40)) == (True, "OK")
+    # the latest close wins, whichever strategy made it, and a hand-close counts too
+    rm.record_trade("B", -10.0, {"strategy": "B", "pnl": -10.0, "exit_time": et(10, 45), "external": True})
+    assert rm.trading_allowed("A", now=et(10, 50)) == (False, "POST_CLOSE_COOLDOWN until 10:55:00 (B closed 10:45:00)")
+    # it survives a restart (the exits live in the saved day state)
+    restored = RiskManager(10_000, DayState.from_dict(rm.state.to_dict()))
+    assert restored.trading_allowed("B", now=et(10, 54, 59))[0] is False
+    assert restored.trading_allowed("B", now=et(10, 55)) == (True, "OK")           # (A would still sit in its own 30-min COOLDOWN_MIN)
+    # no clock (legacy callers) or the knob off: not evaluated
+    assert rm.trading_allowed("B") == (True, "OK")
+    monkeypatch.setattr(config, "POST_CLOSE_COOLDOWN_MIN", 0)
+    assert rm.trading_allowed("B", now=et(10, 48)) == (True, "OK")           # (10:47 ends B's own 2-min MANUAL_CLOSE standdown)

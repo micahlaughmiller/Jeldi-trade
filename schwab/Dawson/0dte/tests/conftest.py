@@ -198,6 +198,9 @@ def _pin_data_source_and_opening_range(request, monkeypatch):
         monkeypatch.setattr(config, "OPENING_RANGE_MINUTES", 30, raising=False)
         monkeypatch.setattr(config, "OVERNIGHT_ENTRY_END_MIN", 30, raising=False)
         monkeypatch.setattr(config, "ORB_CANDLE_INTERVAL", "5m", raising=False)          # 2026-11-24: Schwab runs the ORB machine on 2m
+        monkeypatch.setattr(config, "SETUPS_BY_STRATEGY",                                # 2026-12-04: Schwab B trades the ORB only
+                            {"A": ("ORB", "ON_BREAK"), "B": ("ON_BREAK", "ORB"), "C": ("ES_BREAK",),
+                             "D": ("MA_BB",), "E": ("MA_BB_CHOP",), "F": ("STOCK_ORB",)}, raising=False)
         monkeypatch.setattr(config, "ORB_SETUP_TIMEOUT_CANDLES", 6, raising=False)
 
 

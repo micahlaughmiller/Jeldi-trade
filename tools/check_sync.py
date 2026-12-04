@@ -70,12 +70,15 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
                           "an OCO right after the entry fills; Alpaca cannot hold one for a spread"),
         "SPX_CANDLE_SOURCE": ("'yahoo'", "'schwab'", "2026-11-10: the live Schwab bots read SPX candles, the opening range, the spot "
                               "and the basis from Schwab's own $SPX price history (Alpaca paper: Yahoo)"),
-        "OPENING_RANGE_MINUTES": ("30", "15", "2026-11-10: Schwab live: a 15-minute opening range, breaks tradable from 09:45 ET "
-                                  "(08:45 Central); Alpaca keeps 30"),
-        "OVERNIGHT_ENTRY_END_MIN": ("30", "15", "2026-11-10: Schwab live: the ORB phase starts 15 minutes after the open, with the "
-                                    "15-minute opening range; Alpaca keeps 30"),
+        "SETUPS_BY_STRATEGY": ("{'A': ('ORB', 'ON_BREAK'), 'B': ('ON_BREAK', 'ORB'), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "
+                               "'E': ('MA_BB_CHOP',), 'F': ('STOCK_ORB',)}",
+                               "{'A': ('ORB', 'ON_BREAK'), 'B': ('ORB',), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "
+                               "'E': ('MA_BB_CHOP',), 'F': ('STOCK_ORB',)}",
+                               "2026-12-04: Schwab live: B trades the opening-range breakout only, after the 30-minute range "
+                               "(Micah: 'wait for 30 min after open for the opening range to form and wait for breakout after that'); "
+                               "Alpaca paper keeps B's ON_BREAK too"),
         "ORB_CANDLE_INTERVAL": ("'5m'", "'2m'", "2026-11-24: Schwab live: the ORB break/confirm machine runs on 2-minute candles so a "
-                                "break of the 15-minute range is confirmed by about 09:50 ET (Alpaca keeps 5m)"),
+                                "break of the range is confirmed two candles after it ends (Alpaca keeps 5m)"),
         "ORB_SETUP_TIMEOUT_CANDLES": ("6", "15", "2026-11-24: Schwab live: 15 x 2-minute candles, the same 30-minute window as "
                                       "Alpaca's 6 x 5-minute"),
         "POST_CLOSE_COOLDOWN_MIN": ("0", "10", "2026-12-03: Schwab live: 10 minutes after ANY close before ANY strategy opens again "

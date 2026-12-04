@@ -258,8 +258,12 @@ MARKET_OPEN = time(9, 30)
 # own early close). Identical to Alpaca/0DTE/config.py.
 MARKET_CLOSE = time(16, 0)
 OVERNIGHT_SESSION_START = time(18, 0)
-OPENING_RANGE_MINUTES = 15             # the opening range is the first N minutes after the open; Schwab live: Schwab data, 15-minute opening range, breaks from 09:45 ET (08:45 Central)
-OVERNIGHT_ENTRY_END_MIN = 15           # the overnight-level setups end and the ORB phase begins N minutes after the open
+# 2026-12-04 (Micah: "change B strategy to wait for 30 min after open for the opening range to form and wait for breakout after
+# that"): back to the 30-minute opening range (09:30-10:00 ET, 08:30-09:00 Central). Range breaks are tradable from 10:00 ET; on the
+# 2-minute ORB machine the 10:00-10:02 candle can break the range and the 10:02-10:04 candle confirms it, so the earliest entry
+# is about 10:04 ET (pullback entries from 10:06). Was 15 / 15 from 10 Nov to 3 Dec 2026. Same values as Alpaca paper.
+OPENING_RANGE_MINUTES = 30             # the opening range is the first N minutes after the open
+OVERNIGHT_ENTRY_END_MIN = 30           # the overnight-level setups end and the ORB phase begins N minutes after the open
 ORB_LATE_SIGNAL_MAX_MIN = 10             # an ORB signal found on a replayed candle this recent is still taken (see scheduler.orb_signal)
 # 2026-10-05: HARD STOP at 1:00 pm Eastern (12:00 noon Central), no matter what: every open spread is closed, every
 # working order is cancelled and the bot exits for the day (it was 15:30). 2026-10-07: NEW ENTRIES stop at 12:00 noon
@@ -279,6 +283,8 @@ CANDLE_INTERVAL = "2m"
 # closed at 09:50 at the earliest and the momentum confirm at 09:55, a pullback entry at 10:00 or later. On 2-minute candles
 # the first candle after the range is 09:46-09:48, the momentum confirm closes at 09:50 and a pullback entry can come at
 # 09:52. The timeout is scaled to keep the same 30-minute window (15 x 2 min = 6 x 5 min). Alpaca paper keeps 5m / 6.
+# 2026-12-04: with the 30-minute range again (OPENING_RANGE_MINUTES above) those times are 10:00-10:02 (break), 10:04 (confirm),
+# 10:06 (pullback); the 2-minute machine stays.
 ORB_CANDLE_INTERVAL = "2m"
 ORB_SETUP_TIMEOUT_CANDLES = 15
 CANDLE_LOOKBACK_MIN = 180
@@ -446,7 +452,9 @@ DAILY_LOSS_BASIS = "bot"
 # fixed by listing each one's OWN setup only. Identical to Alpaca/0DTE/config.py.
 # F MUST be listed: enter_leg's `.get(strat, (setup,))` default treats an ABSENT strategy as eligible for
 # every SPX setup, which would sell an SPX B-clone labelled F on every ORB/ON_BREAK signal.
-SETUPS_BY_STRATEGY = {"A": ("ORB", "ON_BREAK"), "B": ("ON_BREAK", "ORB"), "C": ("ES_BREAK",),
+# 2026-12-04 (Schwab live, Micah: B waits 30 minutes for the opening range and then trades its breakout): B takes the ORB only --
+# no ON_BREAK (overnight-level) entries in the first 30 minutes. Alpaca paper keeps B: ("ON_BREAK", "ORB").
+SETUPS_BY_STRATEGY = {"A": ("ORB", "ON_BREAK"), "B": ("ORB",), "C": ("ES_BREAK",),
                       "D": ("MA_BB",), "E": ("MA_BB_CHOP",), "F": ("STOCK_ORB",)}
 # Both entry kinds for A: the 2026-09-21 replay showed a trend day with one momentum break and no pullback.
 ORB_ENTRY_KINDS_BY_STRATEGY = {"A": ("MOMENTUM", "PULLBACK"), "B": ("MOMENTUM", "PULLBACK"),

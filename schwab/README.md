@@ -218,3 +218,18 @@ Micah: "after the close of any trade I want to wait 10 min before opening anothe
 - The exit times live in the saved day state, so the pause survives a restart. F does not keep a signal waiting through it (it
   re-signals on its own rules), and a continuation re-entry for B waits like any other entry.
 - Guard test: `tests/test_schwab_adoption_rules.py`; the shared rule test is `tests/test_risk.py` (the shared suite pins the knob off).
+
+## B waits for the 30-minute opening range, then trades its breakout (4 Dec 2026)
+
+Micah: "change B strategy to wait for 30 min after open for the opening range to form and wait for breakout after that."
+
+- `OPENING_RANGE_MINUTES = 30` and `OVERNIGHT_ENTRY_END_MIN = 30` again in the Schwab 0DTE configs (Micah and Dawson): the
+  opening range is 09:30-10:00 ET (08:30-09:00 Central) and range breaks are tradable from 10:00 ET. On the 2-minute ORB
+  machine (24 Nov) the 10:00-10:02 candle can break the range and the 10:02-10:04 candle confirms it, so the earliest B entry is
+  about 10:04 ET (09:04 Central); a pullback entry from 10:06. The 15 / 15 values of 10 Nov are gone; the sync check no longer
+  lists them (both folders hold 30 / 30 now).
+- `SETUPS_BY_STRATEGY["B"] = ("ORB",)` on Schwab: B no longer takes ON_BREAK (overnight-level) entries while the range forms.
+  Alpaca paper keeps B's ON_BREAK (listed as an intentional divergence). Strategy C keeps its own ES_BREAK window
+  (`C_ENTRY_END_MIN`, 30 minutes) and F its own per-ticker range; neither changed.
+- The start-of-day report prints the window ("opening range 09:30-10:00 ET, ORB entries from 10:00 to 12:00 ET").
+- Guard tests: `tests/test_schwab_adoption_rules.py` (30 / 30, B = ORB only, phase flips at 10:00, MOMENTUM signal at 10:04).

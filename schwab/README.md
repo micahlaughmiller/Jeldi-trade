@@ -233,3 +233,23 @@ Micah: "change B strategy to wait for 30 min after open for the opening range to
   (`C_ENTRY_END_MIN`, 30 minutes) and F its own per-ticker range; neither changed.
 - The start-of-day report prints the window ("opening range 09:30-10:00 ET, ORB entries from 10:00 to 12:00 ET").
 - Guard tests: `tests/test_schwab_adoption_rules.py` (30 / 30, B = ORB only, phase flips at 10:00, MOMENTUM signal at 10:04).
+
+## 2.5% daily goal, then the day ends (7 Dec 2026)
+
+Micah: "change 0DTE to target 2.5% a day and then end. I had $25 on 1000 and then lost it to a negative $15 before fees. I need
+to keep that from happening again." The 5% target of 12 Nov only stopped NEW entries once $50 was banked, so +$25 was never a stop
+and the open trade rode its own exits back down.
+
+- `DAILY_PROFIT_TARGET_PCT = 0.025` in the Schwab 0DTE configs (Micah and Dawson): $25 on the $1,000 capital cap (2.5% of the day's
+  start equity, which is the capital cap when it is on).
+- `DAILY_PROFIT_TARGET_CLOSES_DAY = True`: every tick, after the open trades are marked, the bot adds its banked P/L and its open
+  trades' marks. The moment the sum reaches the goal it runs the hard-stop routine -- cancel its orders, close everything
+  marketable (reason `PROFIT_TARGET_FORCE_CLOSE`), write the end-of-day report -- and stops for the day. The log line is
+  `DAILY PROFIT TARGET reached: banked ... + open ... >= goal ...`, the journal event `DAILY_PROFIT_TARGET_HIT`.
+- The goal is latched in the day state (`goal_hit`): the day stays over after a restart, and even when the close fills a little
+  under the goal (the marks are mids; the close pays the spread). The skip reason is then `DAILY_PROFIT_TARGET reached at HH:MM:SS:
+  the day is over`.
+- The start-of-day report says so: `profit target $25.00 (2.5%): everything is closed and the day ends once banked + open P/L
+  reaches it`. Alpaca paper keeps no target (the knob is off there; both listed in `tools/check_sync.py`).
+- Tests: `tests/test_scheduler.py` (closes and ends at the goal; without the knob only new entries stop), `tests/test_risk.py`
+  (the latch), `tests/test_schwab_adoption_rules.py` (the shipped 2.5% / True).

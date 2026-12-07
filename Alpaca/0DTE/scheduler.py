@@ -538,6 +538,8 @@ class Bot:
             if self.f is not None:
                 self.f.refresh_candles(now)     # F's ticker frames stay current in EVERY phase, disabled or not
             self.manage(now, candles)
+        if self.check_daily_profit_target(now):
+            return                              # 2026-12-07: the day's goal is reached: everything closed, the day is over
         if self.pending_momentum:
             self.check_pending_momentum(now, ph)
         if ph in strategy.ENTRY_PHASES:
@@ -1436,7 +1438,34 @@ class Bot:
                       type(e).__name__, e, extra={"keep": True})
             return {}
 
-    def end_of_day(self, now: datetime) -> bool:
+    def check_daily_profit_target(self, now: datetime) -> bool:
+        """2026-12-07 (Micah: "target 2.5% a day and then end. I had $25 on 1000 and then lost it to a negative $15 before fees"):
+        with DAILY_PROFIT_TARGET_CLOSES_DAY, once this bot's banked P/L plus its open trades' marks reaches DAILY_PROFIT_TARGET_PCT of
+        the day's start equity, everything is closed at once (the hard-stop routine, marketable) and the day is over: the bot reports
+        and stops, and the goal is latched in the day state so a restart, or a close that fills a little under the goal, never
+        reopens trading. Without the knob the target only stops new entries (RiskManager). True while the day is ending or over."""
+        target_pct = getattr(config, "DAILY_PROFIT_TARGET_PCT", None)
+        if not target_pct or not getattr(config, "DAILY_PROFIT_TARGET_CLOSES_DAY", False):
+            return False
+        s = self.risk.state
+        goal = target_pct * s.start_equity
+        if s.goal_hit is None:
+            banked = s.realized_pnl
+            open_pnl = self.pm.open_pnl(tuple(config.ALL_STRATEGIES)) if self.pm.positions else 0.0
+            if banked + open_pnl < goal:
+                return False
+            s.goal_hit = now.isoformat()
+            log.critical("DAILY PROFIT TARGET reached: banked %s + open %s = %s >= goal %s (%.1f%% of %s). Closing everything now and "
+                         "ending the day.", fmt_money(banked), fmt_money(open_pnl), fmt_money(banked + open_pnl), fmt_money(goal),
+                         target_pct * 100, fmt_money(s.start_equity), extra={"keep": True})
+            self.journal.event("DAILY_PROFIT_TARGET_HIT", now, banked=round(banked, 2), open_pnl=round(open_pnl, 2),
+                               goal=round(goal, 2), positions=sorted(self.pm.positions))
+            self.save_state()
+        if self.end_of_day(now, reason="PROFIT_TARGET_FORCE_CLOSE") is not False:
+            self.done = True
+        return True
+
+    def end_of_day(self, now: datetime, reason: str = "FORCE_CLOSE") -> bool:
         """The hard stop (FORCE_CLOSE_TIME): cancel orders, close everything, report, and the bot is done -- a
         MANUAL_HOLD file does not delay it unless config.MANUAL_HOLD_DELAYS_FORCE_CLOSE. In that older mode it returns
         False (nothing done) while the file is present and positions are open before the session ends: the bot stays
@@ -1459,7 +1488,8 @@ class Bot:
                          len(self.pm.positions), extra={"keep": True})
         if self.f is not None:
             self.f.shutdown()
-        log.warning("FORCE CLOSE at %s: cancelling orders and closing everything.", now.strftime("%H:%M:%S"))
+        log.warning("%s at %s: cancelling orders and closing everything.", "FORCE CLOSE" if reason == "FORCE_CLOSE" else reason,
+                    now.strftime("%H:%M:%S"))
         cancelled = self.cancel_own_orders()
         log.info("Cancelled %d open orders.", cancelled)
         resting = self.pm.check_resting_exits(now, force=True, replace=False)   # a resting exit that filled at the bell is booked, not closed twice; a dead one is not re-placed at the hard stop
@@ -1470,7 +1500,7 @@ class Bot:
             if legs:
                 self.pm.adopt_from_broker(legs, now, self._spot_or_last())
             if self.pm.positions:
-                self.record_fills(self.pm.force_close(now, self._prices_or_none(), override_hold=override))
+                self.record_fills(self.pm.force_close(now, self._prices_or_none(), reason=reason, override_hold=override))
             legs = self.bot_legs(self.broker.get_positions())
             if not legs and not self.pm.positions:
                 break
@@ -1549,7 +1579,10 @@ class Bot:
         basis = "this bot's own P/L" if getattr(config, "DAILY_LOSS_BASIS", "equity") == "bot" else "account equity"
         loss = f"loss limit {fmt_money(self.risk.daily_loss_limit())} ({config.DAILY_LOSS_LIMIT_PCT:.1%} of {fmt_money(start)}, measured on {basis})"
         target_pct = getattr(config, "DAILY_PROFIT_TARGET_PCT", None)
-        goal = (f"profit target {fmt_money(target_pct * start)} ({target_pct:.1%}): no new entries once it is banked"
+        closes_day = getattr(config, "DAILY_PROFIT_TARGET_CLOSES_DAY", False)
+        goal = (f"profit target {fmt_money(target_pct * start)} ({target_pct:.1%}): "
+                + ("everything is closed and the day ends once banked + open P/L reaches it" if closes_day
+                   else "no new entries once it is banked")
                 if target_pct else "no profit target")
         exempt = f"; exempt from the loss limit: {', '.join(config.DAILY_LOSS_LIMIT_EXEMPT)}" if config.DAILY_LOSS_LIMIT_EXEMPT else ""
         return f"Daily limits: {loss}; {goal}{exempt}"

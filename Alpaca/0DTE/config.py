@@ -409,6 +409,9 @@ DAILY_LOSS_LIMIT_HALTS_EXEMPT = False
 # Stop NEW entries (every strategy) once the day's realized P/L reaches this fraction of the day's start equity. None = off. Open trades keep their
 # normal exits. Schwab 0DTE sets it (2026-10-15); allow-listed in tools/check_sync.py.
 DAILY_PROFIT_TARGET_PCT = None
+# 2026-12-07: with True (Schwab 0DTE), reaching the target closes everything at once and ends the day (see scheduler.check_daily_profit_target);
+# with False the target only stops new entries. Alpaca paper: no target, so off.
+DAILY_PROFIT_TARGET_CLOSES_DAY = False
 # What the daily loss limit is measured on: "equity" = the broker account's value (the dedicated Alpaca paper accounts); "bot" = this bot's own realized
 # P/L plus the marks of its open trades (Schwab, whose account is shared with the owner's hand trades and the 45DTE bot). Allow-listed in tools/check_sync.py.
 DAILY_LOSS_BASIS = "equity"

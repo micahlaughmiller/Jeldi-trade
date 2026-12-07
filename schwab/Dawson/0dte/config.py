@@ -424,8 +424,14 @@ MAX_CONCURRENT_POSITIONS = 1
 # 2026-10-15: on Schwab nothing is exempt -- F's P/L counts toward the loss limit and F is stopped by it like B (Alpaca: F exempt).
 DAILY_LOSS_LIMIT_EXEMPT = ()
 DAILY_LOSS_LIMIT_HALTS_EXEMPT = False
-# Stop NEW entries (B and F) once the day's realized P/L reaches this fraction of the day's start equity. Open trades keep their normal exits.
-DAILY_PROFIT_TARGET_PCT = 0.05
+# 2026-12-07 (Micah: "target 2.5% a day and then end. I had $25 on 1000 and then lost it to a negative $15 before fees. I need to keep that
+# from happening again"): the daily goal is 2.5% of the day's start equity (the capital cap: $25 at the $1,000 minimum), and reaching it
+# ENDS THE DAY -- with DAILY_PROFIT_TARGET_CLOSES_DAY the bot closes everything the moment its banked P/L plus its open trades' marks
+# reaches the goal (the hard-stop routine, marketable), reports and stops; the day stays over after a restart and even if the close
+# fills a little under the goal. Without the knob the target only stops new entries and open trades ride their own exits (the 5%
+# target of 12 Nov worked that way: +$25 was never a stop and the open trade reversed).
+DAILY_PROFIT_TARGET_PCT = 0.025
+DAILY_PROFIT_TARGET_CLOSES_DAY = True
 # The loss limit is measured on THIS bot's P/L (realized + its open trades' marks), not on the account's value: the Schwab account also holds the owner's
 # hand trades and the 45DTE bot, and at 1% of the capital cap ($10 at the $1,000 minimum) their moves would stop B and F for the day.
 DAILY_LOSS_BASIS = "bot"

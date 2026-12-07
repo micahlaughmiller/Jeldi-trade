@@ -383,3 +383,20 @@ def test_post_close_cooldown_pauses_every_strategy_after_any_close(monkeypatch):
     assert rm.trading_allowed("B") == (True, "OK")
     monkeypatch.setattr(config, "POST_CLOSE_COOLDOWN_MIN", 0)
     assert rm.trading_allowed("B", now=et(10, 48)) == (True, "OK")           # (10:47 ends B's own 2-min MANUAL_CLOSE standdown)
+
+
+def test_a_latched_profit_target_keeps_the_day_over_whatever_is_banked_after_the_close(monkeypatch):
+    """2026-12-07: once the goal was reached and everything closed, the day stays over -- even when the close filled under the goal
+    (banked < goal), and after a restart (the latch lives in the day state)."""
+    import config
+    monkeypatch.setattr(config, "DAILY_PROFIT_TARGET_PCT", 0.025, raising=False)
+    rm = RiskManager(1_000)
+    rm.record_trade("B", 23.0)                                                      # the close filled $2 under the $25 goal
+    assert rm.trading_allowed("B", now=et(10, 50)) == (True, "OK")                    # not latched: the old rule alone would trade on
+    rm.state.goal_hit = et(10, 41, 7).isoformat()
+    for strat in ("B", "C", "F"):
+        assert rm.trading_allowed(strat, now=et(10, 50)) == (False, "DAILY_PROFIT_TARGET reached at 10:41:07: the day is over"), strat
+    restored = RiskManager(1_000, DayState.from_dict(rm.state.to_dict()))
+    assert restored.state.goal_hit == rm.state.goal_hit
+    assert restored.trading_allowed("B", now=et(11, 30))[0] is False
+    assert DayState.from_dict({"start_equity": 1_000, "strategies": {}}).goal_hit is None   # older state files have no latch

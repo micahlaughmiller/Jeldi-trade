@@ -141,6 +141,7 @@ def _pin_daily_limits(request, monkeypatch):
         monkeypatch.setattr(config, "DAILY_LOSS_LIMIT_PCT", 0.10)
         monkeypatch.setattr(config, "DAILY_LOSS_LIMIT_EXEMPT", ("F",))
         monkeypatch.setattr(config, "DAILY_PROFIT_TARGET_PCT", None, raising=False)
+        monkeypatch.setattr(config, "DAILY_PROFIT_TARGET_CLOSES_DAY", False, raising=False)   # 2026-12-07: Schwab ends the day at the goal
         monkeypatch.setattr(config, "DAILY_LOSS_BASIS", "equity", raising=False)
 
 

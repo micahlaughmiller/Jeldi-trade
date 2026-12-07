@@ -17,10 +17,11 @@ def test_the_shipped_strategies_and_open_cap():
 
 
 def test_the_shipped_daily_limits():
-    """2026-10-15: F follows the loss limit like B (nothing exempt); 2026-11-12: acceptable daily loss 2.5%, daily goal 5%."""
+    """2026-10-15: F follows the loss limit like B (nothing exempt); 2026-11-12: acceptable daily loss 2.5%, daily goal 5%;
+    2026-12-07: daily goal 2.5% and reaching it ends the day."""
     assert config.DAILY_LOSS_LIMIT_PCT == 0.025
     assert config.DAILY_LOSS_LIMIT_EXEMPT == ()
-    assert config.DAILY_PROFIT_TARGET_PCT == 0.05
+    assert config.DAILY_PROFIT_TARGET_PCT == 0.025
     assert config.DAILY_LOSS_BASIS == "bot"                       # not the account's value: it also holds hand trades and the 45DTE bot
 
 
@@ -116,3 +117,10 @@ def test_schwab_waits_10_minutes_after_any_close_before_any_strategy_opens_again
     assert rm.trading_allowed("B", now=t(10, 35), setup="ORB") == (False, "POST_CLOSE_COOLDOWN until 10:40:00 (F closed 10:30:00)")
     assert rm.trading_allowed("F", now=t(10, 39, 59), setup="ORB")[0] is False
     assert rm.trading_allowed("B", now=t(10, 40), setup="ORB") == (True, "OK")
+
+
+def test_schwab_ends_the_day_at_a_2_5_percent_goal():
+    """2026-12-07 (Micah: "target 2.5% a day and then end"): $25 on the $1,000 capital cap, measured on banked + open marks, and reaching
+    it closes everything and ends the day (not only new entries)."""
+    assert config.DAILY_PROFIT_TARGET_PCT == 0.025 and config.DAILY_PROFIT_TARGET_CLOSES_DAY is True
+    assert config.DAILY_LOSS_LIMIT_PCT == 0.025 and config.LIVE_CAPITAL_FLOOR_USD == 1000.0

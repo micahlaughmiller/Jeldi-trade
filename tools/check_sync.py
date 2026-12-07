@@ -59,8 +59,10 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
         "STRATEGIES": ("('B',)", "('B', 'C', 'F')", "2026-10-15: Schwab 0DTE trades B and F (live go-live); 2026-11-12: C as well"),
         "DAILY_LOSS_LIMIT_PCT": ("0.1", "0.025", "2026-10-15: Schwab live go-live: acceptable daily loss 1% (Alpaca 10%); 2026-11-12: 2.5%"),
         "DAILY_LOSS_LIMIT_EXEMPT": ("('F',)", "()", "2026-10-15: on Schwab F follows the daily loss limit (Alpaca: F is exempt)"),
-        "DAILY_PROFIT_TARGET_PCT": ("None", "0.05", "2026-10-15: Schwab live go-live: no new entries once the daily goal is banked "
-                                   "(Alpaca: no target); 2026-11-12: 5%"),
+        "DAILY_PROFIT_TARGET_PCT": ("None", "0.025", "2026-10-15: Schwab live go-live: a daily goal (Alpaca: no target); 2026-11-12: 5%; "
+                                   "2026-12-07: 2.5% (Micah: 'target 2.5% a day and then end')"),
+        "DAILY_PROFIT_TARGET_CLOSES_DAY": ("False", "True", "2026-12-07: Schwab live: reaching the daily goal (banked + open marks) closes "
+                                          "everything at once and ends the day (Alpaca paper: no target)"),
         "DAILY_LOSS_BASIS": ("'equity'", "'bot'", "2026-10-15: Schwab's account is shared with hand trades and the 45DTE bot, so its loss limit "
                              "counts only this bot's P/L (Alpaca: account equity)"),
         "MAX_OPEN_POSITIONS_TOTAL": ("2", "1", "2026-10-15: Schwab 0DTE (live go-live) holds ONE trade open at a time across B and F"),

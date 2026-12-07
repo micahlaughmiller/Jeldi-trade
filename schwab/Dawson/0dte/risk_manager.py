@@ -88,6 +88,7 @@ def _fresh_strategies() -> dict[str, StrategyState]:
 class DayState:
     start_equity: float
     strategies: dict[str, StrategyState] = field(default_factory=_fresh_strategies)
+    goal_hit: str | None = None   # 2026-12-07: when the daily profit target was reached (iso): the day is over, whatever is banked after the close
 
     def for_strategy(self, strat: str) -> StrategyState:
         return self.strategies.setdefault(strat, StrategyState())
@@ -135,7 +136,7 @@ class DayState:
             k: StrategyState(**{f: v[f] for f in StrategyState.__dataclass_fields__ if f in v})
             for k, v in d.get("strategies", {}).items()
         }
-        return cls(start_equity=d["start_equity"], strategies=strategies or _fresh_strategies())
+        return cls(start_equity=d["start_equity"], strategies=strategies or _fresh_strategies(), goal_hit=d.get("goal_hit"))
 
 
 class RiskManager:
@@ -235,6 +236,11 @@ class RiskManager:
             if now < until:
                 return False, f"{strat}: COOLDOWN until {until.astimezone(config.ET).strftime('%H:%M')}"
         target_pct = getattr(config, "DAILY_PROFIT_TARGET_PCT", None)
+        if target_pct and self.state.goal_hit:
+            # 2026-12-07: the goal was reached (banked + open marks) and everything was closed: the day is over for every strategy, even
+            # when the close filled a little under the goal (Micah: "I had $25 on 1000 and then lost it to a negative $15")
+            when = datetime.fromisoformat(self.state.goal_hit).astimezone(config.ET).strftime('%H:%M:%S')
+            return False, f"DAILY_PROFIT_TARGET reached at {when}: the day is over"
         if target_pct:                      # 2026-10-15: the day's goal is banked: no new entries for any strategy (open trades keep their exits)
             goal = target_pct * self.state.start_equity
             banked = self.state.realized_pnl

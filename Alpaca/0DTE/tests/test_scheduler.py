@@ -2154,3 +2154,47 @@ def test_shipped_manage_hands_the_two_minute_structure_frame_to_the_exits(bot, m
     seen.clear()
     bot.manage(et(10, 7), make_candles(et(9, 30), [(100, 101, 99, 100.5)] * 3))
     assert seen.get("structure", "missing") is None
+
+
+def test_reaching_the_daily_profit_target_closes_everything_and_ends_the_day(bot, monkeypatch, caplog):
+    """2026-12-07 (Micah: "target 2.5% a day and then end. I had $25 on 1000 and then lost it to a negative $15"): with
+    DAILY_PROFIT_TARGET_CLOSES_DAY the goal is measured on banked + open marks; reaching it closes the open spread at once (marketable),
+    latches the day as over, reports and stops the bot. Below the goal nothing happens."""
+    from test_position_manager import open_f
+    caplog.set_level("INFO")
+    monkeypatch.setattr(config, "STRATEGIES", ("B", "F"))
+    monkeypatch.setattr(config, "ADOPT_UNTRACKED_STOCK", False)
+    monkeypatch.setattr(config, "DAILY_PROFIT_TARGET_PCT", 0.025, raising=False)        # $250 on the $10,000 fixture account
+    monkeypatch.setattr(config, "DAILY_PROFIT_TARGET_CLOSES_DAY", True, raising=False)
+    bot.risk.record_trade("B", 240.0)                                                   # banked $240 so far
+    spread = open_f(bot.pm, bot.broker, "TSLA")                                         # one F spread open (credit 0.18, 1 contract)
+    spread.current_price = 0.10                                                         # marked +$8: 240 + 8 = 248 < 250
+    assert bot.check_daily_profit_target(et(10, 40)) is False
+    assert bot.pm.positions and bot.done is False and bot.risk.state.goal_hit is None
+    spread.current_price = 0.08                                                         # marked +$10: 240 + 10 = 250 >= 250
+    assert bot.check_daily_profit_target(et(10, 41, 7)) is True
+    assert bot.pm.positions == {} and bot.broker.get_positions() == [] and bot.done is True
+    assert bot.risk.state.goal_hit == et(10, 41, 7).isoformat()
+    assert len(bot.broker.close_calls) == 1 and bot.broker.close_urgent[-1] is True     # one marketable close, like the hard stop
+    hit = events(bot, "DAILY_PROFIT_TARGET_HIT")
+    assert len(hit) == 1 and hit[0]["banked"] == 240.0 and hit[0]["open_pnl"] == 10.0 and hit[0]["goal"] == 250.0
+    assert "PROFIT_TARGET_FORCE_CLOSE" in bot.journal.trades_path.read_text()
+    assert any("DAILY PROFIT TARGET reached" in r.getMessage() for r in caplog.records)
+    assert any("END-OF-DAY REPORT" in r.getMessage() for r in caplog.records)
+    # the day is over for every strategy, whatever the close actually banked
+    for strat in ("B", "F"):
+        assert bot.risk.trading_allowed(strat, now=et(10, 45))[0] is False
+    assert bot.check_daily_profit_target(et(10, 45)) is True                            # stays over on later ticks
+
+
+def test_the_profit_target_without_the_knob_only_blocks_new_entries(bot, monkeypatch):
+    from test_position_manager import open_f
+    monkeypatch.setattr(config, "STRATEGIES", ("B", "F"))
+    monkeypatch.setattr(config, "ADOPT_UNTRACKED_STOCK", False)
+    monkeypatch.setattr(config, "DAILY_PROFIT_TARGET_PCT", 0.025, raising=False)
+    monkeypatch.setattr(config, "DAILY_PROFIT_TARGET_CLOSES_DAY", False, raising=False)
+    bot.risk.record_trade("B", 300.0)
+    open_f(bot.pm, bot.broker, "TSLA")
+    assert bot.check_daily_profit_target(et(10, 41)) is False
+    assert bot.pm.positions and bot.done is False and bot.risk.state.goal_hit is None
+    assert bot.risk.trading_allowed("B", now=et(10, 45)) == (False, "DAILY_PROFIT_TARGET realized=300.00 >= 250.00")

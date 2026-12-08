@@ -259,11 +259,13 @@ MARKET_OPEN = time(9, 30)
 MARKET_CLOSE = time(16, 0)
 OVERNIGHT_SESSION_START = time(18, 0)
 # 2026-12-04 (Micah: "change B strategy to wait for 30 min after open for the opening range to form and wait for breakout after
-# that"): back to the 30-minute opening range (09:30-10:00 ET, 08:30-09:00 Central). Range breaks are tradable from 10:00 ET; on the
-# 2-minute ORB machine the 10:00-10:02 candle can break the range and the 10:02-10:04 candle confirms it, so the earliest entry
-# is about 10:04 ET (pullback entries from 10:06). Was 15 / 15 from 10 Nov to 3 Dec 2026. Same values as Alpaca paper.
-OPENING_RANGE_MINUTES = 30             # the opening range is the first N minutes after the open
-OVERNIGHT_ENTRY_END_MIN = 30           # the overnight-level setups end and the ORB phase begins N minutes after the open
+# that"): the 30-minute opening range (09:30-10:00 ET) again, 4-7 Dec 2026.
+# 2026-12-08 (Micah: "make opening range 15 minutes after open"): back to the 15-minute opening range (09:30-09:45 ET, 08:30-08:45
+# Central). Range breaks are tradable from 09:45 ET; on the 2-minute ORB machine the 09:46-09:48 candle can break the range and
+# the 09:48-09:50 candle confirms it, so the earliest entry is about 09:50 ET (pullback entries from 09:52). Alpaca paper keeps
+# 30 / 30 (listed in tools/check_sync.py). B still trades the ORB only (SETUPS_BY_STRATEGY below).
+OPENING_RANGE_MINUTES = 15             # the opening range is the first N minutes after the open
+OVERNIGHT_ENTRY_END_MIN = 15           # the overnight-level setups end and the ORB phase begins N minutes after the open
 ORB_LATE_SIGNAL_MAX_MIN = 10             # an ORB signal found on a replayed candle this recent is still taken (see scheduler.orb_signal)
 # 2026-10-05: HARD STOP at 1:00 pm Eastern (12:00 noon Central), no matter what: every open spread is closed, every
 # working order is cancelled and the bot exits for the day (it was 15:30). 2026-10-07: NEW ENTRIES stop at 12:00 noon
@@ -284,7 +286,8 @@ CANDLE_INTERVAL = "2m"
 # the first candle after the range is 09:46-09:48, the momentum confirm closes at 09:50 and a pullback entry can come at
 # 09:52. The timeout is scaled to keep the same 30-minute window (15 x 2 min = 6 x 5 min). Alpaca paper keeps 5m / 6.
 # 2026-12-04: with the 30-minute range again (OPENING_RANGE_MINUTES above) those times are 10:00-10:02 (break), 10:04 (confirm),
-# 10:06 (pullback); the 2-minute machine stays.
+# 10:06 (pullback); the 2-minute machine stays. 2026-12-08: the 15-minute range is back, so the times above (09:46-09:48 break,
+# 09:50 confirm, 09:52 pullback) apply again.
 ORB_CANDLE_INTERVAL = "2m"
 ORB_SETUP_TIMEOUT_CANDLES = 15
 CANDLE_LOOKBACK_MIN = 180
@@ -468,8 +471,10 @@ ORB_ENTRY_KINDS_BY_STRATEGY = {"A": ("MOMENTUM", "PULLBACK"), "B": ("MOMENTUM", 
 
 PROFIT_TARGET = 0.30
 # 2026-11-12 (edited on GitHub): 0.30 on Schwab (Alpaca 0.60). NOTE: PROFIT_TARGET / STOP_LOSS are Strategy A's exit levels
-# (strategy.EXIT_LEVELS_BY_STRATEGY); B, C, D and E read B_PROFIT_TARGET / B_STOP_LOSS below and F scales its own per position,
-# so the live B and C stop is still B_STOP_LOSS.
+# (strategy.EXIT_LEVELS_BY_STRATEGY); B, C, D and E read B_PROFIT_TARGET / B_STOP_LOSS below and F scales its own per position.
+# 2026-12-08: with the staged exit on, the stop the BOT fires is STAGE0_STOP_PCT x width (the staged-exit section below); the
+# xxx_STOP_LOSS values are the trigger of the stop-limit that RESTS at Schwab (RESTING_EXITS). Micah: "1 stop loss: 30 cents loss
+# and then get out" -- all of them sit at +0.30 now, so there is ONE stop level whichever side fires first.
 STOP_LOSS = 0.30
 # Real seconds the spread price must sit at/above the stop before it actually closes (default 0 =
 # immediate, today's behavior everywhere except A). 2026-09-23: five personas hit an identical
@@ -491,7 +496,11 @@ STOP_CONFIRM_TIME_SEC = 0
 # below 0, so a 1.00 credit rests a buy-to-close at 0.40; never below 0.05). It used to be 0.30 and ended every runner at about +0.40
 # on the mid. C, D, E inherit it; F scales its own per position.
 B_PROFIT_TARGET = 0.60
-B_STOP_LOSS = 0.50
+# 2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out"): the stop-limit resting at Schwab triggers at entry + 0.30, the
+# same level as the bot's own stage-0 stop (STAGE0_STOP_PCT 0.06 = $0.30 on $5), its limit 0.15 above (RESTING_STOP_LIMIT_PCT_OF_WIDTH).
+# It was 0.50 (0.10 behind the bot's $0.40 stop); a $0.40 stop plus the marketable close's slippage lost $45 on one contract on
+# 8 Dec 2026. Alpaca paper keeps 0.50 (listed in tools/check_sync.py).
+B_STOP_LOSS = 0.30
 # C, D: same target/stop as B by default. E: 5-cent target for the choppy-day variant; its stop
 # defaults to B's pending real tuning.
 C_PROFIT_TARGET = B_PROFIT_TARGET
@@ -590,11 +599,15 @@ RUNNER_SLOWDOWN_EXIT = True      # runner exits when 3-candle momentum drops MOM
 #   for STAGE3_CONFIRM_SECONDS with momentum still continuing, so a brief spike that reverses right
 #   back doesn't tighten the trail and kick a real runner out on ordinary wiggle.
 #
-# Identical to Alpaca/0DTE/config.py (tools/check_sync.py compares every value); see that file for the
-# full rationale. All four dollar levels are fractions of spread width (same convention as F_xxx_PCT
+# Identical to Alpaca/0DTE/config.py (tools/check_sync.py compares every value) except STAGE0_STOP_PCT; see that
+# file for the full rationale. All four dollar levels are fractions of spread width (same convention as F_xxx_PCT
 # below), so the same constants apply unscaled to every strategy's own width(s).
+# 2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out"): the bot's stop is $0.30 on a $5 spread (was 0.08 = $0.40:
+# one 8 Dec trade lost $45 on one contract, the $0.40 stop plus the marketable close's slippage). It goes straight to the market
+# the tick it prints (STOP_CONFIRM_SECONDS 0 for B and C). F's stop scales with its own width (0.06 x width, floor $0.05) and
+# its entry gate (F_MAX_QUOTE_SPREAD_STOP_RATIO) tightens with it. Alpaca paper keeps 0.08 (listed in tools/check_sync.py).
 STAGED_EXIT_ENABLED = True
-STAGE0_STOP_PCT = 0.08          # $0.40 on $5
+STAGE0_STOP_PCT = 0.06          # $0.30 on $5 (Alpaca paper: 0.08 = $0.40)
 STAGE1_ARM_PCT = 0.04           # $0.20 on $5
 STAGE1_TRAIL_PCT = 0.05         # $0.25 on $5 (2026-11-18 runner: was 0.03 = $0.15, inside the quote noise of a 0.20-wide market)
 STAGE2_TARGET_PCT = 0.06        # $0.30 on $5 -- matches PROFIT_TARGET/B_PROFIT_TARGET already

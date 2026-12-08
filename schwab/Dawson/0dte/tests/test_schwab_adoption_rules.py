@@ -30,7 +30,7 @@ def test_the_shipped_trade_limits():
     limits, STOP_LOSS 0.30 -- Strategy A's stop: B, C and F still read B_STOP_LOSS."""
     assert config.MAX_TRADES_PER_DAY == 3 and config.MAX_TRADES_TOTAL_PER_DAY == 3 and config.MAX_CONSECUTIVE_LOSSES == 2
     assert config.LIMITS_BY_STRATEGY["A"] == {"MAX_TRADES_PER_DAY": 3, "MAX_CONSECUTIVE_LOSSES": 2, "COOLDOWN_MIN": 10}
-    assert config.STOP_LOSS == 0.30 and config.B_STOP_LOSS == 0.50 and config.C_STOP_LOSS == config.B_STOP_LOSS
+    assert config.STOP_LOSS == 0.30 and config.B_STOP_LOSS == 0.30 and config.C_STOP_LOSS == config.B_STOP_LOSS   # 2026-12-08: one stop
     assert config.MAX_TRADES_PER_DAY_SHARED == {("B", "C"): 3}                       # B and C: at most 3 trades a day between them
 
 
@@ -44,7 +44,7 @@ def test_the_shipped_close_pricing():
 def test_the_shipped_runner_package():
     """2026-11-18 (Micah: "build it and test it as recommended"): resting target credit - 0.60, +0.10 floor and 0.25 trails after +0.20,
     no stage-2 floor, the 2-minute structure break as the only reversal read."""
-    assert config.B_PROFIT_TARGET == 0.60 and config.C_PROFIT_TARGET == 0.60 and config.B_STOP_LOSS == 0.50
+    assert config.B_PROFIT_TARGET == 0.60 and config.C_PROFIT_TARGET == 0.60 and config.B_STOP_LOSS == 0.30   # 2026-12-08: was 0.50
     assert config.STAGE1_ARM_PCT == 0.04 and config.STAGE1_FLOOR_PCT == 0.02 and config.STAGE1_TRAIL_PCT == 0.05
     assert config.STAGE2_FLOOR_ENABLED is False and config.STAGE3_TRAIL_PCT == 0.05
     assert config.EXIT_REVERSAL_MODE == "structure" and config.EXIT_STRUCTURE_INTERVAL == "2m" and config.EXIT_STRUCTURE_LOOKBACK == 3
@@ -58,38 +58,39 @@ def test_the_shipped_exit_booking_and_resting_exits():
 
 
 def test_the_shipped_data_source_and_opening_range():
-    """2026-11-10: live Schwab data for everything. 2026-12-04 (Micah): a 30-minute opening range again, breaks tradable from 10:00 ET
-    (09:00 Central), and B trades the opening-range breakout only -- no ON_BREAK entries while the range forms."""
+    """2026-11-10: live Schwab data for everything. 2026-12-08 (Micah: "make opening range 15 minutes after open"): the 15-minute
+    opening range again (it was 30 minutes from 4 to 7 Dec), breaks tradable from 09:45 ET (08:45 Central); B still trades the
+    opening-range breakout only -- no ON_BREAK entries while the range forms."""
     assert config.SPX_CANDLE_SOURCE == "schwab" and config.SPX_SCHWAB_SYMBOL == "$SPX"
-    assert config.OPENING_RANGE_MINUTES == 30 and config.OVERNIGHT_ENTRY_END_MIN == 30
+    assert config.OPENING_RANGE_MINUTES == 15 and config.OVERNIGHT_ENTRY_END_MIN == 15
     assert config.SETUPS_BY_STRATEGY["B"] == ("ORB",) and config.SETUPS_BY_STRATEGY["C"] == ("ES_BREAK",)
     from datetime import datetime
     import strategy
-    t = lambda h, m: datetime(2026, 12, 4, h, m, tzinfo=config.ET)
-    assert strategy.phase(t(9, 59)) == strategy.Phase.OVERNIGHT_ONLY and strategy.phase(t(10, 0)) == strategy.Phase.ORB_ONLY
+    t = lambda h, m: datetime(2026, 12, 8, h, m, tzinfo=config.ET)
+    assert strategy.phase(t(9, 44)) == strategy.Phase.OVERNIGHT_ONLY and strategy.phase(t(9, 45)) == strategy.Phase.ORB_ONLY
 
 
-def test_schwab_runs_the_orb_machine_on_2_minute_candles_and_confirms_a_break_by_1004():
-    """2026-11-24: the ORB machine runs on 2-minute candles. 2026-12-04: with the 30-minute range the 10:00-10:02 candle breaks the
-    range and the 10:02-10:04 candle confirms it: the signal fires at 10:04 (it was 09:50 with the 15-minute range)."""
+def test_schwab_runs_the_orb_machine_on_2_minute_candles_and_confirms_a_break_by_0950():
+    """2026-11-24: the ORB machine runs on 2-minute candles. 2026-12-08: with the 15-minute range again the 09:46-09:48 candle breaks
+    the range and the 09:48-09:50 candle confirms it: the signal fires at 09:50 (it was 10:04 with the 30-minute range of 4-7 Dec)."""
     from datetime import datetime, timedelta
     import pandas as pd
     import market_data
     import scheduler
     import strategy
     assert config.ORB_CANDLE_INTERVAL == "2m" and config.ORB_SETUP_TIMEOUT_CANDLES == 15
-    assert config.OPENING_RANGE_MINUTES == 30
+    assert config.OPENING_RANGE_MINUTES == 15
     ET = config.ET
 
     def t(h, m):
         return datetime(2026, 11, 24, h, m, tzinfo=ET)
 
     bot = scheduler.Bot.__new__(scheduler.Bot)
-    bot.orb = strategy.Levels(6700.0, 6690.0, t(10, 0))
+    bot.orb = strategy.Levels(6700.0, 6690.0, t(9, 45))
     bot.orb_setup = strategy.OrbSetup(6700.0, 6690.0)
     bot.last_orb_candle = None
-    rows = [(t(9, 30 + 2 * i), 6695.0, 6699.0, 6691.0, 6695.0) for i in range(15)]         # 09:30..09:58 inside the range
-    rows += [(t(10, 0), 6698.0, 6704.0, 6697.0, 6703.0)]                                     # 10:00-10:02 closes above 6700: armed
+    rows = [(t(9, 30 + 2 * i), 6695.0, 6699.0, 6691.0, 6695.0) for i in range(8)]          # 09:30..09:44 inside the range
+    rows += [(t(9, 46), 6698.0, 6704.0, 6697.0, 6703.0)]                                     # 09:46-09:48 closes above 6700: armed
     frame = lambda rows: pd.DataFrame([{"open": o, "high": h, "low": l, "close": c, "volume": 1.0} for _, o, h, l, c in rows],
                                       index=pd.DatetimeIndex([r[0] for r in rows]))
     data = {"f": frame(rows)}
@@ -97,12 +98,43 @@ def test_schwab_runs_the_orb_machine_on_2_minute_candles_and_confirms_a_break_by
     mp = pytest.MonkeyPatch()
     mp.setattr(market_data, "get_candles", lambda *a, **k: data["f"])
     try:
-        assert bot.orb_signal(t(10, 2) + timedelta(seconds=5)) is None and bot.orb_setup.state == strategy.OrbSetup.BROKEN
-        data["f"] = frame(rows + [(t(10, 2), 6703.0, 6709.0, 6702.0, 6708.0)])               # 10:02-10:04 closes beyond the break close
-        signal = bot.orb_signal(t(10, 4) + timedelta(seconds=5))
+        assert bot.orb_signal(t(9, 48) + timedelta(seconds=5)) is None and bot.orb_setup.state == strategy.OrbSetup.BROKEN
+        data["f"] = frame(rows + [(t(9, 48), 6703.0, 6709.0, 6702.0, 6708.0)])               # 09:48-09:50 closes beyond the break close
+        signal = bot.orb_signal(t(9, 50) + timedelta(seconds=5))
     finally:
         mp.undo()
-    assert signal == (strategy.BULLISH, t(10, 2), strategy.MOMENTUM)
+    assert signal == (strategy.BULLISH, t(9, 48), strategy.MOMENTUM)
+
+
+def test_schwab_has_one_stop_at_30_cents_for_the_bot_and_the_resting_order_alike(tmp_path):
+    """2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out"): on the shipped Schwab config a B spread sold at 1.00 on a $5
+    width rests target 0.40 / stop 1.30 (limit 1.45) at the broker, and the bot's own stage-0 stop fires at 1.30 too -- not at 1.29."""
+    import pytest
+    from conftest import et
+    from fake_broker import FakeBroker
+    from journal import Journal
+    from position_manager import PositionManager
+    from test_staged_exit import TODAY, flat, open_spread, tick
+    assert config.STAGED_EXIT_ENABLED is True and config.STAGE0_STOP_PCT == 0.06 and config.STAGE_EXIT_FLOOR == 0.05
+    assert config.STOP_LOSS == 0.30 and config.B_STOP_LOSS == 0.30 and config.C_STOP_LOSS == 0.30
+    assert config.RESTING_EXITS is True and config.RESTING_STOP_LIMIT_PCT_OF_WIDTH == 0.03
+    mp = pytest.MonkeyPatch()
+    mp.setattr(config, "RESTING_EXIT_POLL_SEC", 0, raising=False)
+    mp.setattr(config, "RESTING_EXIT_CANCEL_WAIT_SEC", 0, raising=False)
+    mp.setattr(config, "QUOTE_JUMP_SANITY_PCT", None, raising=False)
+    try:
+        broker = FakeBroker(equity=10_000, today=TODAY)
+        broker.supports_resting_exits = True
+        broker.set_chain("P", {7450.0: (2.4, 2.6), 7445.0: (1.4, 1.6)})
+        pm = PositionManager(broker, Journal(tmp_path, "TEST"))
+        p = open_spread(pm, broker, strategy="B", qty=1, credit=1.00, width=5.0)
+        assert (p.target_price, p.stop_price, pm.resting_stop_limit(p)) == (0.40, 1.30, 1.45)
+        assert broker.oco_calls and (broker.oco_calls[0]["target"], broker.oco_calls[0]["stop"], broker.oco_calls[0]["limit"]) == (0.40, 1.30, 1.45)
+        assert tick(pm, et(10, 5), 1.29, flat()) == []
+        fills = tick(pm, et(10, 5, 1), 1.30, flat())
+    finally:
+        mp.undo()
+    assert fills and fills[0]["exit_reason"] == "STOP_LOSS"
 
 
 def test_schwab_waits_10_minutes_after_any_close_before_any_strategy_opens_again():

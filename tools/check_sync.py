@@ -72,6 +72,13 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
                           "an OCO right after the entry fills; Alpaca cannot hold one for a spread"),
         "SPX_CANDLE_SOURCE": ("'yahoo'", "'schwab'", "2026-11-10: the live Schwab bots read SPX candles, the opening range, the spot "
                               "and the basis from Schwab's own $SPX price history (Alpaca paper: Yahoo)"),
+        "OPENING_RANGE_MINUTES": ("30", "15", "2026-12-08 (Micah: 'make opening range 15 minutes after open'): the live Schwab bots"
+                                  " use a 15-minute opening range, breaks tradable from 09:45 ET (Alpaca paper: 30 minutes)"),
+        "OVERNIGHT_ENTRY_END_MIN": ("30", "15", "2026-12-08: the Schwab ORB phase begins 15 minutes after the open, with the range"),
+        "STAGE0_STOP_PCT": ("0.08", "0.06", "2026-12-08 (Micah: '1 stop loss: 30 cents loss and then get out'): the Schwab bot's stop "
+                            "is $0.30 on a $5 spread (Alpaca paper: $0.40)"),
+        "B_STOP_LOSS": ("0.5", "0.3", "2026-12-08: the stop-limit resting at Schwab triggers at the same +0.30 as the bot's stop -- "
+                        "one stop level (Alpaca paper: 0.50, and it never rests one)"),
         "SETUPS_BY_STRATEGY": ("{'A': ('ORB', 'ON_BREAK'), 'B': ('ON_BREAK', 'ORB'), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "
                                "'E': ('MA_BB_CHOP',), 'F': ('STOCK_ORB',)}",
                                "{'A': ('ORB', 'ON_BREAK'), 'B': ('ORB',), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "

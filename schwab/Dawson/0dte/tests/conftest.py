@@ -190,6 +190,17 @@ def _pin_exit_pnl_basis(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _pin_stop_knobs(request, monkeypatch):
+    """The shared suite describes the Alpaca paper stops (stage-0 stop 0.08 = $0.40 on $5, B_STOP_LOSS 0.50 for the resting
+    stop-limit); the Schwab folder ships ONE stop at +0.30 (2026-12-08: STAGE0_STOP_PCT 0.06, B_STOP_LOSS 0.30). Pin the Alpaca
+    values -- except in the per-folder guard modules, which check each folder's real ones."""
+    if request.module.__name__ not in GUARD_MODULES:
+        monkeypatch.setattr(config, "STAGE0_STOP_PCT", 0.08, raising=False)
+        for name in ("B_STOP_LOSS", "C_STOP_LOSS", "D_STOP_LOSS", "E_STOP_LOSS", "F_STOP_LOSS"):
+            monkeypatch.setattr(config, name, 0.50, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _pin_data_source_and_opening_range(request, monkeypatch):
     """The shared suite describes the Alpaca paper setup (Yahoo SPX data, a 30-minute opening range); the Schwab folder ships Schwab
     data and a 15-minute range (2026-11-10). Pin the Alpaca values -- except in the per-folder guard modules, which check each

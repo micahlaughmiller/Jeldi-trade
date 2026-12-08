@@ -234,6 +234,29 @@ Micah: "change B strategy to wait for 30 min after open for the opening range to
 - The start-of-day report prints the window ("opening range 09:30-10:00 ET, ORB entries from 10:00 to 12:00 ET").
 - Guard tests: `tests/test_schwab_adoption_rules.py` (30 / 30, B = ORB only, phase flips at 10:00, MOMENTUM signal at 10:04).
 
+## One stop at 30 cents, and the 15-minute opening range again (8 Dec 2026)
+
+Micah: "I lost $45 today on 1 trade, that stop needs to be tighter" -> "1 stop loss: the stop loss is 30 cents loss and then get
+out. Make opening range 15 minutes after open." The bot's stop was $0.40 on a $5 spread (`STAGE0_STOP_PCT` 0.08) and the resting
+stop-limit at Schwab sat another 10 cents behind it (`B_STOP_LOSS` 0.50); the $0.40 stop plus the marketable close's slippage was
+the $45.
+
+- `STAGE0_STOP_PCT = 0.06` in the Schwab 0DTE configs (Micah and Dawson): the bot's stop is entry + $0.30 on a $5 spread, straight
+  to the market the tick it prints (B and C confirm nothing; F keeps its 60-second entry hold and 30-second confirm). F's stop
+  scales with its own width (0.06 x width, floor $0.05), so its entry gate (`F_MAX_QUOTE_SPREAD_STOP_RATIO`) is tighter too.
+- `B_STOP_LOSS = 0.30` (C, D, E inherit it; `STOP_LOSS` for A was 0.30 already): the stop-limit resting at Schwab triggers at the
+  SAME entry + $0.30, its limit 15 cents above (0.45 over entry). One stop level, whichever side fires first; the bot cancels the
+  resting order before its own close, and books the broker's fill if the resting stop went first.
+- Expect the booked loss to land a few cents past $0.30 (a marketable close pays the spread), so about $30-35 on one contract. The
+  2.5% daily loss limit ($25 on the $1,000 cap) is on the realized P/L, so one stop-out still ends the day.
+- `OPENING_RANGE_MINUTES = 15` and `OVERNIGHT_ENTRY_END_MIN = 15` again (the 30 / 30 of 4 Dec is gone): the opening range is
+  09:30-09:45 ET (08:30-08:45 Central), range breaks tradable from 09:45 ET; on the 2-minute ORB machine the 09:46-09:48 candle
+  breaks and the 09:48-09:50 candle confirms, so the earliest B entry is about 09:50 ET (08:50 Central), a pullback entry from
+  09:52. B still trades the ORB only. Alpaca paper keeps 30 / 30 and the $0.40 / 0.50 stops (all four listed in
+  `tools/check_sync.py`).
+- Guard tests: `tests/test_schwab_adoption_rules.py` (15 / 15, phase flips at 09:45, MOMENTUM signal at 09:50; one stop: a 1.00
+  credit rests 0.40 / 1.30 / 1.45 at Schwab and the bot stops at 1.30, not 1.29).
+
 ## 2.5% daily goal, then the day ends (7 Dec 2026)
 
 Micah: "change 0DTE to target 2.5% a day and then end. I had $25 on 1000 and then lost it to a negative $15 before fees. I need

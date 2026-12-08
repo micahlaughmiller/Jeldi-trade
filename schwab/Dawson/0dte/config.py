@@ -260,12 +260,12 @@ MARKET_CLOSE = time(16, 0)
 OVERNIGHT_SESSION_START = time(18, 0)
 # 2026-12-04 (Micah: "change B strategy to wait for 30 min after open for the opening range to form and wait for breakout after
 # that"): the 30-minute opening range (09:30-10:00 ET) again, 4-7 Dec 2026.
-# 2026-12-08 (Micah: "make opening range 15 minutes after open"): back to the 15-minute opening range (09:30-09:45 ET, 08:30-08:45
-# Central). Range breaks are tradable from 09:45 ET; on the 2-minute ORB machine the 09:46-09:48 candle can break the range and
-# the 09:48-09:50 candle confirms it, so the earliest entry is about 09:50 ET (pullback entries from 09:52). Alpaca paper keeps
-# 30 / 30 (listed in tools/check_sync.py). B still trades the ORB only (SETUPS_BY_STRATEGY below).
-OPENING_RANGE_MINUTES = 15             # the opening range is the first N minutes after the open
-OVERNIGHT_ENTRY_END_MIN = 15           # the overnight-level setups end and the ORB phase begins N minutes after the open
+# 2026-12-08 (Micah: "make opening range 30 minutes", after a 15-minute range earlier the same day): the 30-minute opening range
+# (09:30-10:00 ET, 08:30-09:00 Central). Range breaks are tradable from 10:00 ET; on the 2-minute ORB machine the 10:00-10:02
+# candle can break the range and the 10:02-10:04 candle confirms it, so the earliest entry is about 10:04 ET (pullback entries
+# from 10:06). Same values as Alpaca paper. B still trades the ORB only (SETUPS_BY_STRATEGY below).
+OPENING_RANGE_MINUTES = 30             # the opening range is the first N minutes after the open
+OVERNIGHT_ENTRY_END_MIN = 30           # the overnight-level setups end and the ORB phase begins N minutes after the open
 ORB_LATE_SIGNAL_MAX_MIN = 10             # an ORB signal found on a replayed candle this recent is still taken (see scheduler.orb_signal)
 # 2026-10-05: HARD STOP at 1:00 pm Eastern (12:00 noon Central), no matter what: every open spread is closed, every
 # working order is cancelled and the bot exits for the day (it was 15:30). 2026-10-07: NEW ENTRIES stop at 12:00 noon
@@ -286,8 +286,8 @@ CANDLE_INTERVAL = "2m"
 # the first candle after the range is 09:46-09:48, the momentum confirm closes at 09:50 and a pullback entry can come at
 # 09:52. The timeout is scaled to keep the same 30-minute window (15 x 2 min = 6 x 5 min). Alpaca paper keeps 5m / 6.
 # 2026-12-04: with the 30-minute range again (OPENING_RANGE_MINUTES above) those times are 10:00-10:02 (break), 10:04 (confirm),
-# 10:06 (pullback); the 2-minute machine stays. 2026-12-08: the 15-minute range is back, so the times above (09:46-09:48 break,
-# 09:50 confirm, 09:52 pullback) apply again.
+# 10:06 (pullback); the 2-minute machine stays. 2026-12-08: 15 minutes for part of the day, then 30 minutes again (10:00-10:02 break,
+# 10:04 confirm, 10:06 pullback).
 ORB_CANDLE_INTERVAL = "2m"
 ORB_SETUP_TIMEOUT_CANDLES = 15
 CANDLE_LOOKBACK_MIN = 180
@@ -300,7 +300,7 @@ DATA_CACHE_SEC = 20
 #   SPX_CANDLE_SOURCE "yahoo" | "schwab" (2026-11-10: Schwab's own $SPX 1-minute price history through the folder's token, the
 #   same read-only client the live ES feed uses; Yahoo the moment it cannot be read) | "spy" (the older Alpaca SPY bars x a
 #   calibrated ratio, kept for rollback)
-SPX_CANDLE_SOURCE = "schwab"                  # Schwab live: Schwab data, 15-minute opening range, breaks from 09:45 ET (08:45 Central)
+SPX_CANDLE_SOURCE = "schwab"                  # Schwab live: Schwab data, 30-minute opening range, breaks from 10:00 ET (09:00 Central)
 SPX_SCHWAB_SYMBOL = "$SPX"
 SPX_SCHWAB_LOOKBACK_MIN = 1440           # minutes of $SPX history asked of Schwab per request: covers the B/F/ORB windows; D/E's
                                          # multi-day window (D_E_LOOKBACK_MIN) is NOT covered, D/E stay on the Yahoo source

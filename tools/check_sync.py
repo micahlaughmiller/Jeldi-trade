@@ -76,6 +76,14 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
                             "is $0.30 on a $5 spread (Alpaca paper: $0.40)"),
         "B_STOP_LOSS": ("0.5", "0.3", "2026-12-08: the stop-limit resting at Schwab triggers at the same +0.30 as the bot's stop -- "
                         "one stop level (Alpaca paper: 0.50, and it never rests one)"),
+        "B_PROFIT_TARGET": ("0.6", "0.3", "2026-12-16 (Micah: 'target .3'): the resting buy-to-close at Schwab is the exit, at "
+                            "credit - 0.30 (Alpaca paper: the 18 Nov runner safety net at credit - 0.60)"),
+        "STAGE1_FLOOR_PCT": ("0.02", "0.04", "2026-12-16 (Micah: 'not get out until minimum floor of 20 cents has been hit'): "
+                             "Schwab floors at +0.20 (Alpaca paper: +0.10)"),
+        "STAGE1_FLOOR_AT_ARM": ("False", "True", "2026-12-16: on Schwab the +0.20 floor sits AT the +0.20 arm level and closes only "
+                                "when the mark moves back through it (Alpaca paper: a floor at the arm is skipped)"),
+        "EXIT_REVERSAL_MODE": ("'structure'", "'off'", "2026-12-16 (Micah: 'too sensitive, getting out too early'): no structure "
+                               "or indicator exit on Schwab -- the floor and the resting target only (Alpaca paper: the 2-minute structure read)"),
         "SETUPS_BY_STRATEGY": ("{'A': ('ORB', 'ON_BREAK'), 'B': ('ON_BREAK', 'ORB'), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "
                                "'E': ('MA_BB_CHOP',), 'F': ('STOCK_ORB',)}",
                                "{'A': ('ORB', 'ON_BREAK'), 'B': ('ORB',), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "

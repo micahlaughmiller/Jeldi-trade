@@ -592,6 +592,8 @@ STAGE_EXIT_FLOOR = 0.05         # floor under every width-scaled level above, sa
 # that has held STAGE3_CONFIRM_SECONDS with momentum continuing. The stop stays at +0.40 and goes straight to the market. A stock (F)
 # position reads the structure on its own ticker frame. Identical in both 0DTE configs.
 STAGE1_FLOOR_PCT = 0.02         # $0.10 on $5: the hard floor once stage 1 is armed (None = no floor)
+STAGE1_FLOOR_AT_ARM = False     # 2026-12-16: True lets the floor sit AT the arm level -- it holds there and closes only when the mark
+                                # moves back through it (Schwab live: True, floor +0.20 = arm +0.20). False: a floor at the arm is skipped
 STAGE2_FLOOR_ENABLED = False
 EXIT_REVERSAL_MODE = "structure"
 EXIT_STRUCTURE_INTERVAL = "2m"

@@ -959,9 +959,17 @@ class PositionManager:
             EXIT_REVERSAL_MODE. Applied in stage 1 and kept in stage 2, so a runner that showed +0.30 can never ride back below +0.10
             unnoticed. Returns rows (closed), [] (nothing, no indicator read) or None (the caller runs the 29 Sep indicator read)."""
             floor_pct = self._knob(p, "STAGE1_FLOOR_PCT")
-            if floor_pct and level("STAGE1_FLOOR_PCT") < level("STAGE1_ARM_PCT") - 1e-9:
-                if spread_price >= round(p.entry_credit - level("STAGE1_FLOOR_PCT"), 2):
-                    return self._close(p, p.remaining, "STAGE1_FLOOR", now, spread_price)
+            if floor_pct:
+                floor_price = round(p.entry_credit - level("STAGE1_FLOOR_PCT"), 2)
+                if strategy.exit_setting(p.strategy, "STAGE1_FLOOR_AT_ARM", False):
+                    # 2026-12-16 (Micah: "target .3 and not get out until minimum floor of 20 cents has been hit"): the floor may sit
+                    # AT the arm level. It holds at exactly the floor price and closes the tick the mark moves back THROUGH it, so
+                    # arming never closes the trade on the same tick.
+                    if spread_price > floor_price + 1e-9:
+                        return self._close(p, p.remaining, "STAGE1_FLOOR", now, spread_price)
+                elif level("STAGE1_FLOOR_PCT") < level("STAGE1_ARM_PCT") - 1e-9:
+                    if spread_price >= floor_price:
+                        return self._close(p, p.remaining, "STAGE1_FLOOR", now, spread_price)
             mode = str(strategy.exit_setting(p.strategy, "EXIT_REVERSAL_MODE", "indicators") or "indicators").lower()
             if mode == "structure":
                 lookback = int(strategy.exit_setting(p.strategy, "EXIT_STRUCTURE_LOOKBACK", 3))

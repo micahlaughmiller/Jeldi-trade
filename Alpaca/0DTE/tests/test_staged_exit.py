@@ -511,3 +511,34 @@ def test_close_one_closes_a_single_position_at_its_last_known_price(pm, broker):
     rows = pm.close_one("B", et(10, 30), "STALE_DATA_FLATTEN")
     assert [r["exit_reason"] for r in rows] == ["STALE_DATA_FLATTEN"] and set(pm.positions) == {"C"}
     assert pm.close_one("B", et(10, 31), "x") == []
+
+
+# ------------------------------------------------- 2026-12-16: a floor AT the arm level (STAGE1_FLOOR_AT_ARM)
+
+def test_a_floor_at_the_arm_level_holds_there_and_closes_when_the_mark_moves_back_through_it(pm, broker, monkeypatch):
+    """2026-12-16 (Micah: "target .3 and not get out until minimum floor of 20 cents has been hit"): with STAGE1_FLOOR_AT_ARM the floor
+    may equal the arm level. +0.20 arms it and the trade holds; it closes the tick the mark goes back above entry - 0.20. The floor
+    stays on above +0.30, and with the reversal read off a broken 2-minute structure is ignored."""
+    monkeypatch.setattr(config, "STAGE1_ARM_PCT", 0.04)
+    monkeypatch.setattr(config, "STAGE1_FLOOR_PCT", 0.04, raising=False)
+    monkeypatch.setattr(config, "STAGE1_FLOOR_AT_ARM", True, raising=False)
+    monkeypatch.setattr(config, "STAGE1_TRAIL_PCT", 0.05)
+    monkeypatch.setattr(config, "STAGE2_FLOOR_ENABLED", False, raising=False)
+    monkeypatch.setattr(config, "EXIT_REVERSAL_MODE", "off", raising=False)
+    p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
+    assert tick(pm, et(10, 5), 0.81, flat()) == [] and not p.stage1_armed                      # +0.19: nothing yet
+    assert tick(pm, et(10, 6), 0.80, flat()) == [] and p.stage1_armed                          # +0.20 arms the floor and holds there
+    assert tick(pm, et(10, 7), 0.79, flat()) == []
+    assert tick(pm, et(10, 8), 0.80, flat()) == []                                             # back AT the floor: still open
+    fills = tick(pm, et(10, 9), 0.81, flat())                                                  # through it: closed
+    assert fills and fills[0]["exit_reason"] == "STAGE1_FLOOR"
+    p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
+    assert tick(pm, et(10, 10), 0.70, rising()) == [] and p.stage2_armed                       # +0.30: stage 2, the floor stays on
+    broken = two_min([(100, 101, 99.5, 100.8), (100.8, 101.5, 100.2, 101.2), (101.2, 101.8, 100.9, 101.5), (101.5, 101.9, 99.0, 99.3)])
+    assert pm.on_tick(et(10, 11), {"B": 0.75}, rising(), None, broken) == []                   # reversal read off: no structure exit
+    fills = tick(pm, et(10, 12), 0.81, rising())
+    assert fills and fills[0]["exit_reason"] == "STAGE1_FLOOR"
+    monkeypatch.setattr(config, "STAGE1_FLOOR_AT_ARM", False, raising=False)                   # without the knob a floor at the arm is skipped
+    p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
+    assert tick(pm, et(10, 13), 0.80, flat()) == [] and p.stage1_armed
+    assert tick(pm, et(10, 14), 0.81, flat()) == []

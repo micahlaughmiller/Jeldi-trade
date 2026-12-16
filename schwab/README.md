@@ -234,6 +234,28 @@ Micah: "change B strategy to wait for 30 min after open for the opening range to
 - The start-of-day report prints the window ("opening range 09:30-10:00 ET, ORB entries from 10:00 to 12:00 ET").
 - Guard tests: `tests/test_schwab_adoption_rules.py` (30 / 30, B = ORB only, phase flips at 10:00, MOMENTUM signal at 10:04).
 
+## Target 30 cents, a 20-cent floor, nothing else on the profit side (16 Dec 2026)
+
+Micah: "need to target .3 and not get out until minimum floor of 20 cents has been hit" -- "it's too sensitive, getting out too
+early and not letting runners go, so trending as losses." The 18 Nov runner package could take an armed trade out on a 2-minute
+structure break or a 25-cent giveback, floored it at only +0.10, and treated +0.30 as the start of a runner trail rather than a
+target (the resting limit sat at credit - 0.60).
+
+- `B_PROFIT_TARGET = 0.30` in the Schwab 0DTE configs (Micah and Dawson; C inherits it): the buy-to-close resting at Schwab right
+  after the fill is the target, at credit - 0.30 (a 1.00 credit rests 0.70), so it fills at the broker at exactly +0.30.
+- `STAGE1_FLOOR_PCT = 0.04` with the new `STAGE1_FLOOR_AT_ARM = True`: once the mid shows +0.20 (`STAGE1_ARM_PCT`) a floor is set
+  AT +0.20. The trade holds at exactly +0.20 and closes, marketable, the tick the mid moves back through it (reason `STAGE1_FLOOR`).
+  Expect a few cents of slippage on that close. Below +0.20 nothing but the 30-cent stop can close the trade.
+- `EXIT_REVERSAL_MODE = "off"`: no 2-minute structure read and no candle / RSI / Bollinger read. The 0.25 trails (`STAGE1_TRAIL_PCT`,
+  `STAGE3_TRAIL_PCT`) stay in the file but sit above the floor and never fire first; no stage-2 floor.
+- F follows the same rule on its own width (a $1-wide stock spread floors at its +0.05 arm).
+- Shared code: `position_manager.py` stage-1 floor honours `STAGE1_FLOOR_AT_ARM` (a floor equal to the arm used to be skipped,
+  because it would close the trade on the tick that arms it; at-arm floors close only when the mark moves back through them).
+  Alpaca paper keeps the 18 Nov package: 0.60 / 0.02 / False / "structure" (all four listed in `tools/check_sync.py`).
+- Tests: `Alpaca/0DTE/tests/test_staged_exit.py` (the knob), `tests/test_schwab_adoption_rules.py` (the shipped exits: a 1.00
+  credit rests 0.70 / 1.30, holds at 0.80, ignores a broken structure, closes at 0.81). The shared `*shipped*` tests now pin the
+  Alpaca package so they describe it in every folder.
+
 ## One stop at 30 cents (8 Dec 2026); opening range 30 minutes
 
 Micah: "I lost $45 today on 1 trade, that stop needs to be tighter" -> "1 stop loss: the stop loss is 30 cents loss and then get

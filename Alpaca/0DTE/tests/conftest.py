@@ -236,8 +236,17 @@ def _pin_trade_limits(request, monkeypatch):
 def _pin_runner_knobs(request, monkeypatch):
     """The shared suite describes the 29 Sep exits (B target 0.30, 0.15 trails, the stage-2 floor, the candle / RSI / Bollinger read);
     2026-11-18 ships the runner package (target 0.60, 0.25 trails, +0.10 floor, no stage-2 floor, 2-minute structure read). Pin the
-    old values -- except in the guard modules and in tests named *shipped*, which set or check the shipped ones."""
-    if request.module.__name__ in GUARD_MODULES or "shipped" in request.node.name:
+    old values -- except in the guard modules, which check each folder's real ones, and in tests named *shipped*, which describe
+    the Alpaca runner package: since 2026-12-16 the Schwab folder ships its own exits (target 0.30, a +0.20 floor at the arm, no
+    reversal read), so the package is pinned for them too (a no-op in the Alpaca folder)."""
+    if request.module.__name__ in GUARD_MODULES:
+        return
+    if "shipped" in request.node.name:
+        for name in ("B_PROFIT_TARGET", "C_PROFIT_TARGET", "D_PROFIT_TARGET", "F_PROFIT_TARGET"):
+            monkeypatch.setattr(config, name, 0.60)
+        monkeypatch.setattr(config, "STAGE1_FLOOR_PCT", 0.02, raising=False)
+        monkeypatch.setattr(config, "STAGE1_FLOOR_AT_ARM", False, raising=False)
+        monkeypatch.setattr(config, "EXIT_REVERSAL_MODE", "structure", raising=False)
         return
     monkeypatch.setattr(config, "B_PROFIT_TARGET", 0.30)
     monkeypatch.setattr(config, "C_PROFIT_TARGET", 0.30)
@@ -246,5 +255,6 @@ def _pin_runner_knobs(request, monkeypatch):
     monkeypatch.setattr(config, "STAGE1_TRAIL_PCT", 0.03)
     monkeypatch.setattr(config, "STAGE3_TRAIL_PCT", 0.03)
     monkeypatch.setattr(config, "STAGE1_FLOOR_PCT", None, raising=False)
+    monkeypatch.setattr(config, "STAGE1_FLOOR_AT_ARM", False, raising=False)
     monkeypatch.setattr(config, "STAGE2_FLOOR_ENABLED", True, raising=False)
     monkeypatch.setattr(config, "EXIT_REVERSAL_MODE", "indicators", raising=False)

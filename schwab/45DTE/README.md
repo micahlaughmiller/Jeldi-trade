@@ -227,8 +227,8 @@ touch the network. `tests/test_broker_schwab.py` covers the Schwab broker with a
 | `EXIT_DTE` | `7` | close at market at or below this DTE (only when `EXIT_DTE_ENABLED`) |
 | `EXIT_DTE_ENABLED` | `False` (Schwab) | `False` = never force-close on DTE; positions ride to expiration |
 | `MAX_LOSS_EXIT` | `False` (Schwab) | `True` = close at market on a max-loss hit; hits are counted toward the breaker either way |
-| `PROFIT_FLOOR_ENABLED` / `_ARM_PCT_OF_TARGET` | `True` / `0.40` (Schwab) | floor arms 40% of the way to the target (20% of max profit) |
-| `PROFIT_FLOOR_MODE` / `PROFIT_FLOOR_TRAIL_TICK` | `trail` / `0.05` (Schwab) | once armed, exit at market on the first 5-cent give-back from the best price if that still books a profit; if it reversed through entry first, disarm and ride |
+| `PROFIT_FLOOR_ENABLED` / `_ARM_PCT_OF_TARGET` | `False` / `0.40` (Schwab) | **off since 17 Dec 2026** (Micah: once open, a position stays open until the 50% GTC target fills or he closes it by hand); when on, the floor arms 40% of the way to the target (20% of max profit) |
+| `PROFIT_FLOOR_MODE` / `PROFIT_FLOOR_TRAIL_TICK` | `trail` / `0.05` (Schwab) | what the floor does when it is on: exit at market on the first 5-cent give-back from the best price if that still books a profit; if it reversed through entry first, disarm and ride |
 | `EXIT_PNL_BASIS` / `EXIT_PREV_TICK_MAX_AGE_SEC` | `prev_tick` / `300` | official exit price for P&L, the report and the circuit breaker: `prev_tick` = the mark one maintenance tick before the tick that triggered the exit (same rule as the 0DTE bots; the broker's real fill is logged beside it as `fill_debit` / `realized_pl_actual_fill`); `fill` = the broker's fill (use when live). A prior tick older than the max age is not used. A resting GTC profit-target close books at its fill, never worse than its limit |
 | `EXTERNAL_SYNC_ENABLED` | `True` | each maintenance cycle compare tracked spreads with `get_positions()` and follow manual changes (see Manual overrides) |
 | `EXTERNAL_SYNC_CONFIRM_CYCLES` | `2` | identical inconsistent observations required in a row before the bot acts on a manual change |

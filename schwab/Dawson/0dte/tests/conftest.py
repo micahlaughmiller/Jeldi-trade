@@ -246,6 +246,9 @@ def _pin_runner_knobs(request, monkeypatch):
             monkeypatch.setattr(config, name, 0.60)
         monkeypatch.setattr(config, "STAGE1_FLOOR_PCT", 0.02, raising=False)
         monkeypatch.setattr(config, "STAGE1_FLOOR_AT_ARM", False, raising=False)
+        monkeypatch.setattr(config, "STAGE3_TRAIL_PCT", 0.05)
+        monkeypatch.setattr(config, "STAGE2_TAKE_PROFIT_AFTER_MIN", None, raising=False)   # 2026-12-17: Schwab 5 / True
+        monkeypatch.setattr(config, "STAGE3_TRAIL_RAW", False, raising=False)
         monkeypatch.setattr(config, "EXIT_REVERSAL_MODE", "structure", raising=False)
         return
     monkeypatch.setattr(config, "B_PROFIT_TARGET", 0.30)
@@ -256,5 +259,7 @@ def _pin_runner_knobs(request, monkeypatch):
     monkeypatch.setattr(config, "STAGE3_TRAIL_PCT", 0.03)
     monkeypatch.setattr(config, "STAGE1_FLOOR_PCT", None, raising=False)
     monkeypatch.setattr(config, "STAGE1_FLOOR_AT_ARM", False, raising=False)
+    monkeypatch.setattr(config, "STAGE2_TAKE_PROFIT_AFTER_MIN", None, raising=False)
+    monkeypatch.setattr(config, "STAGE3_TRAIL_RAW", False, raising=False)
     monkeypatch.setattr(config, "STAGE2_FLOOR_ENABLED", True, raising=False)
     monkeypatch.setattr(config, "EXIT_REVERSAL_MODE", "indicators", raising=False)

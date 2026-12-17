@@ -492,13 +492,10 @@ STOP_CONFIRM_SECONDS = 0
 STOP_MIN_HOLD_SEC = 0
 STOP_HOLD_EMERGENCY_MULT = 3.0
 STOP_CONFIRM_TIME_SEC = 0
-# 2026-11-18 (runner): the resting target at the broker was a safety net, not the exit -- credit - 0.60 (a 1.00 credit rested a
-# buy-to-close at 0.40; never below 0.05). C, D, E inherit it; F scales its own per position.
-# 2026-12-16 (Micah: "need to target .3 and not get out until minimum floor of 20 cents has been hit" -- "it's too sensitive,
-# getting out too early and not letting runners go"): the resting buy-to-close at Schwab IS the exit again, at credit - 0.30
-# (a 1.00 credit rests 0.70), so the target fills at the broker at exactly +0.30. The bot's own profit-side exit is the +0.20
-# floor only (STAGE1_FLOOR_PCT / STAGE1_FLOOR_AT_ARM in the staged-exit section). Alpaca paper keeps 0.60 (tools/check_sync.py).
-B_PROFIT_TARGET = 0.30
+# 2026-11-18 (runner): the resting target at the broker is credit - 0.60 (a 1.00 credit rests a buy-to-close at 0.40; never below
+# 0.05). C, D, E inherit it; F scales its own per position. 2026-12-16: 0.30 for one day; 2026-12-17 (Micah: "target 60 cent
+# profit"): 0.60 again -- the ladder that gets there is in the staged-exit section (STAGE2_TAKE_PROFIT_AFTER_MIN and the rest).
+B_PROFIT_TARGET = 0.60
 # 2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out"): the stop-limit resting at Schwab triggers at entry + 0.30, the
 # same level as the bot's own stage-0 stop (STAGE0_STOP_PCT 0.06 = $0.30 on $5), its limit 0.15 above (RESTING_STOP_LIMIT_PCT_OF_WIDTH).
 # It was 0.50 (0.10 behind the bot's $0.40 stop); a $0.40 stop plus the marketable close's slippage lost $45 on one contract on
@@ -615,8 +612,10 @@ STAGE1_ARM_PCT = 0.04           # $0.20 on $5
 STAGE1_TRAIL_PCT = 0.05         # $0.25 on $5 (2026-11-18 runner: was 0.03 = $0.15, inside the quote noise of a 0.20-wide market)
 STAGE2_TARGET_PCT = 0.06        # $0.30 on $5 -- matches PROFIT_TARGET/B_PROFIT_TARGET already
 STAGE2_FLOOR_PCT = 0.05         # $0.25 on $5
-STAGE3_TRAIL_PCT = 0.05         # $0.25 on $5 (2026-11-18 runner: was 0.03), off a best that has HELD STAGE3_CONFIRM_SECONDS
-STAGE3_CONFIRM_SECONDS = 30
+STAGE3_TRAIL_PCT = 0.01         # $0.05 on $5 (2026-12-17 ladder: a runner gives back 5 cents from its best and is out; Alpaca paper 0.05)
+STAGE3_CONFIRM_SECONDS = 30     # unused while STAGE3_TRAIL_RAW is True
+STAGE2_TAKE_PROFIT_AFTER_MIN = 5      # 2026-12-17 ladder: +0.30 on a trade older than 5 minutes is taken at once; younger = runner
+STAGE3_TRAIL_RAW = True               # 2026-12-17 ladder: the runner's trail is a plain 5 cents off the raw best mid (Alpaca: False)
 STAGE_EXIT_FLOOR = 0.05         # floor under every width-scaled level above, same role as F_EXIT_FLOOR
 # 2026-11-18 (Micah: "how do i make sure a runner actually keeps running and not exited early" -> "build it and test it as
 # recommended"). What used to cut a winner, in order: the RSI / Bollinger-edge reads after +0.20 (both 11 Nov exits fired on them
@@ -627,17 +626,22 @@ STAGE_EXIT_FLOOR = 0.05         # floor under every width-scaled level above, sa
 # EXIT_STRUCTURE_LOOKBACK candles; "indicators" restores the 29 Sep candle / RSI / Bollinger read; "off" = no reversal read).
 # Stage 2 (+0.30) no longer sets a floor (STAGE2_FLOOR_ENABLED False); its trail (STAGE3_TRAIL_PCT $0.25) only ratchets to a best
 # that has held STAGE3_CONFIRM_SECONDS with momentum continuing. The stop stays at +0.40 and goes straight to the market. A stock (F)
-# position reads the structure on its own ticker frame. Identical in both 0DTE configs -- until 16 Dec:
-# 2026-12-16 (Micah: "need to target .3 and not get out until minimum floor of 20 cents has been hit" -- "it's too sensitive,
-# getting out too early and not letting runners go, so trending as losses"): on Schwab the profit side is TWO things and nothing
-# else. (1) The resting buy-to-close at Schwab at credit - 0.30 (B_PROFIT_TARGET) is the target. (2) Once the mid shows +0.20
-# (STAGE1_ARM_PCT) a floor is set AT +0.20 (STAGE1_FLOOR_PCT 0.04 with STAGE1_FLOOR_AT_ARM True): the trade holds at exactly
-# +0.20 and closes, marketable, the tick the mid moves back through it. No 2-minute structure read and no indicator read
-# (EXIT_REVERSAL_MODE "off"), no stage-2 floor; the 0.25 trails sit above the floor and never fire first. Below +0.20 nothing
-# but the 30-cent stop can close the trade. F: the same rule on its own width (a $1-wide spread: floor at the +0.05 arm).
-# Alpaca paper keeps the 18 Nov package (0.02 / False / "structure", listed in tools/check_sync.py).
-STAGE1_FLOOR_PCT = 0.04         # $0.20 on $5: the floor once stage 1 is armed, AT the arm level (Alpaca paper: 0.02 = $0.10)
-STAGE1_FLOOR_AT_ARM = True      # the floor may equal the arm: holds there, closes when the mark moves back through it (Alpaca: False)
+# position reads the structure on its own ticker frame. Identical in both 0DTE configs -- until 16 Dec.
+# 2026-12-17 (Micah, the ladder, replacing the one-day 16 Dec "target 0.30 / floor at 0.20" setup): "target 60 cent profit.
+# 30 cent loss. once 20 cent profit is hit if retraces to 15 get out at 15. then once 30 cent profit is hit get out at 30 cent
+# profit IF it's been more than 5 minutes since opening the trade, otherwise let it run. if running either hit 60 cent target
+# or wait for 5 cent profit retrace and get out there." On a $5 spread:
+#   stop        entry + 0.30, marketable the tick it prints (STAGE0_STOP_PCT 0.06; the resting stop-limit at Schwab sits there too)
+#   +0.20       arms (STAGE1_ARM_PCT 0.04) a floor at +0.15 (STAGE1_FLOOR_PCT 0.03): a retrace to +0.15 closes (STAGE1_FLOOR)
+#   +0.30       (STAGE2_TARGET_PCT 0.06) decided once, the tick it first prints: trade older than STAGE2_TAKE_PROFIT_AFTER_MIN
+#               (5) minutes -> closed at once (STAGE2_TAKE_PROFIT); younger -> a runner
+#   runner      out at the resting buy-to-close at credit - 0.60 (B_PROFIT_TARGET) or on a 5-cent give-back from the best mid
+#               (STAGE3_TRAIL_PCT 0.01 with STAGE3_TRAIL_RAW True: no hold, no momentum confirm); the +0.15 floor stays underneath
+# Nothing else: no 2-minute structure read, no indicator read (EXIT_REVERSAL_MODE "off"), no stage-2 floor; the 0.25 stage-1
+# trail (STAGE1_TRAIL_PCT) sits above the floor and never fires first. F: the same ladder on its own width. Alpaca paper keeps
+# the 18 Nov package (0.02 floor, 0.05 trail, "structure", no take-profit timer; listed in tools/check_sync.py).
+STAGE1_FLOOR_PCT = 0.03         # $0.15 on $5: the floor once +0.20 has printed (Alpaca paper: 0.02 = $0.10)
+STAGE1_FLOOR_AT_ARM = False     # the floor sits below the arm (2026-12-16's floor AT the arm lasted one day)
 STAGE2_FLOOR_ENABLED = False
 EXIT_REVERSAL_MODE = "off"      # no structure / indicator exit (Alpaca paper: "structure")
 EXIT_STRUCTURE_INTERVAL = "2m"

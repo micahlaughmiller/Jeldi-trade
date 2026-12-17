@@ -580,6 +580,10 @@ STAGE2_TARGET_PCT = 0.06        # $0.30 on $5 -- matches PROFIT_TARGET/B_PROFIT_
 STAGE2_FLOOR_PCT = 0.05         # $0.25 on $5
 STAGE3_TRAIL_PCT = 0.05         # $0.25 on $5 (2026-11-18 runner: was 0.03), off a best that has HELD STAGE3_CONFIRM_SECONDS
 STAGE3_CONFIRM_SECONDS = 30
+STAGE2_TAKE_PROFIT_AFTER_MIN = None   # 2026-12-17: minutes; a trade older than this when +STAGE2_TARGET_PCT first prints takes the
+                                      # profit at once, a younger one runs (Schwab live: 5). None = off (the ride is the point)
+STAGE3_TRAIL_RAW = False              # 2026-12-17: True = the stage-3 trail is a plain STAGE3_TRAIL_PCT off the raw best mid, no hold
+                                      # and no momentum confirm (Schwab live: True). False = the ratcheting, confirmed trail above
 STAGE_EXIT_FLOOR = 0.05         # floor under every width-scaled level above, same role as F_EXIT_FLOOR
 # 2026-11-18 (Micah: "how do i make sure a runner actually keeps running and not exited early" -> "build it and test it as
 # recommended"). What used to cut a winner, in order: the RSI / Bollinger-edge reads after +0.20 (both 11 Nov exits fired on them

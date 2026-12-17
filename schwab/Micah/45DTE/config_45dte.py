@@ -111,7 +111,9 @@ EXIT_DTE = 7
 ADOPT_MIN_DTE = 7
 # 2026-10-02, Schwab only (the user's call after a position was stopped out at max loss with plenty of
 # time left to recover): the ONLY exits are (1) the GTC close at PROFIT_TARGET_PCT of max profit and
-# (2) the tick trail below. No DTE force-close and no max-loss stop -- a position that is under water
+# (2) the tick trail below -- and since 2026-12-17 the trail is OFF too (PROFIT_FLOOR_ENABLED False):
+# Micah: "no closing losing trades. once open they stay open until 50% max profit is hit or I close
+# them manually". No DTE force-close and no max-loss stop -- a position that is under water
 # rides to the profit target or to expiration. The circuit breaker counts only REALIZED max losses
 # (a close at >= MAX_LOSS_HIT_PCT of max loss, or an expiry whose last mark was at/beyond that line);
 # a mark that dips there and recovers does not count (new entries halt after
@@ -125,8 +127,8 @@ MAX_LOSS_EXIT = False
 # positive), nothing is sold: the floor disarms and the position rides, re-arming if it gets back to
 # the arm level. (Original 2026-09-25 background: a real trade reached 0.48 on a 0.80 entry, then
 # reversed through entry with no giveback protection at all.)
-PROFIT_FLOOR_ENABLED = True
-PROFIT_FLOOR_MODE = "trail"
+PROFIT_FLOOR_ENABLED = False     # 2026-12-17 (Micah): no trail -- the GTC close at 50% of max profit or a hand close, nothing else
+PROFIT_FLOOR_MODE = "trail"      # (what the trail did while it was on; the values below are kept for a switch-back)
 PROFIT_FLOOR_TRAIL_TICK = 0.05
 # The trail only sells when the mid price still shows at least this much profit (a market close fills
 # at the natural price, up to a half-spread worse than the mid); otherwise it disarms and rides.

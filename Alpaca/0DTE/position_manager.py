@@ -51,6 +51,7 @@ class OpenSpread:
     # 2026-09-29/30: staged exit system -- every strategy (config.STAGED_EXIT_ENABLED).
     stage1_armed: bool = False                # STAGE1_ARM_PCT profit has been reached at least once
     stage2_armed: bool = False                # STAGE2_TARGET_PCT profit has been reached at least once
+    stage2_runner: bool = False               # 2026-12-17: +0.30 printed within STAGE2_TAKE_PROFIT_AFTER_MIN of entry: let run
     confirmed_best_price: float | None = None  # stage-3 trail anchor: a best_price that has HELD for
     best_price_since: datetime | None = None   # STAGE3_CONFIRM_SECONDS before the trail ratchets to it
     # 2026-09-30: diagnostic instrumentation for a live anomaly (ASTRA reported 5.21 one tick, exited
@@ -979,6 +980,18 @@ class PositionManager:
             return None if mode == "indicators" else []
 
         if p.stage2_armed:
+            take_after = strategy.exit_setting(p.strategy, "STAGE2_TAKE_PROFIT_AFTER_MIN", None)
+            if take_after and not p.stage2_runner:
+                # 2026-12-17 (Micah: "once 30 cent profit is hit get out at 30 cent profit IF it's been more than 5 minutes since
+                # opening the trade, otherwise let it run"): decided once, the tick the target first prints. A trade older than
+                # STAGE2_TAKE_PROFIT_AFTER_MIN minutes takes the profit now; a younger one becomes a runner and stays one.
+                age = (now - p.entry_time).total_seconds()
+                if age >= take_after * 60:
+                    return self._close(p, p.remaining, "STAGE2_TAKE_PROFIT", now, spread_price)
+                p.stage2_runner = True
+                log.info("[%s] STAGE2 +%.2f printed %.0fs after entry (under %s min): letting it run (trail %.2f off the best, "
+                         "resting target %.2f)", p.key, level("STAGE2_TARGET_PCT"), age, take_after, level("STAGE3_TRAIL_PCT"),
+                         p.target_price)
             if strategy.exit_setting(p.strategy, "STAGE2_FLOOR_ENABLED", True):   # 2026-11-18 runner: off -- the ride is the point
                 floor_price = round(p.entry_credit - level("STAGE2_FLOOR_PCT"), 2)
                 if spread_price >= floor_price:
@@ -987,6 +1000,12 @@ class PositionManager:
                 guarded = stage1_guards()                      # the +0.10 floor and the structure read stay on above +0.30
                 if guarded:
                     return guarded
+            if strategy.exit_setting(p.strategy, "STAGE3_TRAIL_RAW", False):
+                # 2026-12-17 (Micah: "wait for 5 cent profit retrace and get out there"): a plain trail off the raw best mid, no
+                # hold and no momentum confirm
+                if spread_price >= round(p.best_price + level("STAGE3_TRAIL_PCT"), 2):
+                    return self._close(p, p.remaining, "STAGE3_TRAIL", now, spread_price)
+                return []
             confirm_sec = config.STAGE3_CONFIRM_SECONDS
             held_long_enough = (p.best_price_since is not None
                                 and (now - p.best_price_since).total_seconds() >= confirm_sec)

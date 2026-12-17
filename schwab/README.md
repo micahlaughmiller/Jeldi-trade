@@ -234,27 +234,45 @@ Micah: "change B strategy to wait for 30 min after open for the opening range to
 - The start-of-day report prints the window ("opening range 09:30-10:00 ET, ORB entries from 10:00 to 12:00 ET").
 - Guard tests: `tests/test_schwab_adoption_rules.py` (30 / 30, B = ORB only, phase flips at 10:00, MOMENTUM signal at 10:04).
 
-## Target 30 cents, a 20-cent floor, nothing else on the profit side (16 Dec 2026)
+## 45DTE: nothing closes a position but the 50% target or a hand close (17 Dec 2026)
 
-Micah: "need to target .3 and not get out until minimum floor of 20 cents has been hit" -- "it's too sensitive, getting out too
-early and not letting runners go, so trending as losses." The 18 Nov runner package could take an armed trade out on a 2-minute
-structure break or a 25-cent giveback, floored it at only +0.10, and treated +0.30 as the start of a runner trail rather than a
-target (the resting limit sat at credit - 0.60).
+Micah: "Ronnie also: no closing losing trades. Once open they stay open until 50% max profit is hit or I close them manually."
+The Schwab 45DTE bots already had no DTE force-close and no max-loss stop (2 Oct); what could still sell was the profit-floor
+trail (armed 20% of the way to max profit, out on a 5-cent give-back).
 
-- `B_PROFIT_TARGET = 0.30` in the Schwab 0DTE configs (Micah and Dawson; C inherits it): the buy-to-close resting at Schwab right
-  after the fill is the target, at credit - 0.30 (a 1.00 credit rests 0.70), so it fills at the broker at exactly +0.30.
-- `STAGE1_FLOOR_PCT = 0.04` with the new `STAGE1_FLOOR_AT_ARM = True`: once the mid shows +0.20 (`STAGE1_ARM_PCT`) a floor is set
-  AT +0.20. The trade holds at exactly +0.20 and closes, marketable, the tick the mid moves back through it (reason `STAGE1_FLOOR`).
-  Expect a few cents of slippage on that close. Below +0.20 nothing but the 30-cent stop can close the trade.
-- `EXIT_REVERSAL_MODE = "off"`: no 2-minute structure read and no candle / RSI / Bollinger read. The 0.25 trails (`STAGE1_TRAIL_PCT`,
-  `STAGE3_TRAIL_PCT`) stay in the file but sit above the floor and never fire first; no stage-2 floor.
-- F follows the same rule on its own width (a $1-wide stock spread floors at its +0.05 arm).
-- Shared code: `position_manager.py` stage-1 floor honours `STAGE1_FLOOR_AT_ARM` (a floor equal to the arm used to be skipped,
-  because it would close the trade on the tick that arms it; at-arm floors close only when the mark moves back through them).
-  Alpaca paper keeps the 18 Nov package: 0.60 / 0.02 / False / "structure" (all four listed in `tools/check_sync.py`).
-- Tests: `Alpaca/0DTE/tests/test_staged_exit.py` (the knob), `tests/test_schwab_adoption_rules.py` (the shipped exits: a 1.00
-  credit rests 0.70 / 1.30, holds at 0.80, ignores a broken structure, closes at 0.81). The shared `*shipped*` tests now pin the
-  Alpaca package so they describe it in every folder.
+- `PROFIT_FLOOR_ENABLED = False` in `schwab\Micah\45DTE\config_45dte.py`, cloned byte for byte to `schwab\Ronnie\45DTE` and the paper
+  `schwab\45DTE` -- so Micah's own 45DTE bot gets it too (the three folders share one config by design). The only exit left is the
+  GTC buy-to-close resting at Schwab at 50% of max profit; a hand close in thinkorswim is picked up by the external sync as before.
+  Under-water positions ride to the target or to expiration (the circuit breaker still counts realized max losses).
+- Alpaca 45DTE paper keeps its floor (listed in `tools/check_sync.py`). Guard test: `tests/test_schwab_exit_rules.py` (a 5-cent
+  give-back and a reversal through entry sell nothing).
+
+## The exit ladder (17 Dec 2026)
+
+Micah, after one day on the 16 Dec "target 0.30 / floor at 0.20" setup: "target 60 cent profit. 30 cent loss. once 20 cent profit
+is hit if retraces to 15 get out at 15. then once 30 cent profit is hit get out at 30 cent profit IF it's been more than 5 minutes
+since opening the trade, otherwise let it run. if running either hit 60 cent target or wait for 5 cent profit retrace and get out
+there." On a $5 spread, in the Schwab 0DTE configs (Micah and Dawson):
+
+| level | what happens | knob |
+|---|---|---|
+| -0.30 | stop, marketable the tick it prints; the stop-limit resting at Schwab sits there too | `STAGE0_STOP_PCT 0.06`, `B_STOP_LOSS 0.30` |
+| +0.20 | arms a floor at +0.15: a retrace to +0.15 closes (`STAGE1_FLOOR`) | `STAGE1_ARM_PCT 0.04`, `STAGE1_FLOOR_PCT 0.03` |
+| +0.30 | decided once, the tick it first prints: trade older than 5 minutes -> closed at once (`STAGE2_TAKE_PROFIT`); younger -> a runner | `STAGE2_TARGET_PCT 0.06`, `STAGE2_TAKE_PROFIT_AFTER_MIN 5` |
+| runner | out at the buy-to-close resting at Schwab at credit - 0.60, or on a 5-cent give-back from the best mid (`STAGE3_TRAIL`); the +0.15 floor stays underneath | `B_PROFIT_TARGET 0.60`, `STAGE3_TRAIL_PCT 0.01`, `STAGE3_TRAIL_RAW True` |
+
+- Nothing else closes a trade: no 2-minute structure read, no indicator read (`EXIT_REVERSAL_MODE "off"`), no stage-2 floor. The
+  0.25 stage-1 trail stays in the file but sits above the floor and never fires first. F runs the same ladder on its own width.
+- A runner stays a runner: the 5-minute test is made once, when +0.30 first prints. The +0.30 close and the trail close work two
+  orders at the mid + 0.05, then go marketable, so expect a few cents of slippage on them; the resting target fills at exactly
+  credit - 0.60.
+- Shared code: `position_manager.py` gained `STAGE2_TAKE_PROFIT_AFTER_MIN` (the timer; the runner flag `stage2_runner` is saved
+  with the position, so a restart keeps a runner running) and `STAGE3_TRAIL_RAW` (a plain trail off the raw best instead of the
+  held-best ratchet). Alpaca paper keeps the 18 Nov package (both knobs off there; the five differences are listed in
+  `tools/check_sync.py`). The 16 Dec `STAGE1_FLOOR_AT_ARM` switch stays in the code, off everywhere.
+- Tests: `Alpaca/0DTE/tests/test_staged_exit.py` (the ladder on the knobs, and the 18 Nov behaviour with them off),
+  `tests/test_schwab_adoption_rules.py` (the shipped ladder end to end: floor at 0.85, runner at 10:04 out at 0.65, +0.30 at
+  10:10 taken; a 1.00 credit rests 0.40 / 1.30 at Schwab).
 
 ## One stop at 30 cents (8 Dec 2026); opening range 30 minutes
 

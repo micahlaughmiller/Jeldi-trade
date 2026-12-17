@@ -76,14 +76,17 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
                             "is $0.30 on a $5 spread (Alpaca paper: $0.40)"),
         "B_STOP_LOSS": ("0.5", "0.3", "2026-12-08: the stop-limit resting at Schwab triggers at the same +0.30 as the bot's stop -- "
                         "one stop level (Alpaca paper: 0.50, and it never rests one)"),
-        "B_PROFIT_TARGET": ("0.6", "0.3", "2026-12-16 (Micah: 'target .3'): the resting buy-to-close at Schwab is the exit, at "
-                            "credit - 0.30 (Alpaca paper: the 18 Nov runner safety net at credit - 0.60)"),
-        "STAGE1_FLOOR_PCT": ("0.02", "0.04", "2026-12-16 (Micah: 'not get out until minimum floor of 20 cents has been hit'): "
-                             "Schwab floors at +0.20 (Alpaca paper: +0.10)"),
-        "STAGE1_FLOOR_AT_ARM": ("False", "True", "2026-12-16: on Schwab the +0.20 floor sits AT the +0.20 arm level and closes only "
-                                "when the mark moves back through it (Alpaca paper: a floor at the arm is skipped)"),
+        "STAGE1_FLOOR_PCT": ("0.02", "0.03", "2026-12-17 (Micah: 'once 20 cent profit is hit if retraces to 15 get out at 15'): "
+                             "Schwab floors at +0.15 (Alpaca paper: +0.10)"),
+        "STAGE3_TRAIL_PCT": ("0.05", "0.01", "2026-12-17 (Micah: 'wait for 5 cent profit retrace and get out there'): a Schwab "
+                             "runner trails 5 cents off its best (Alpaca paper: 25 cents off a held best)"),
+        "STAGE2_TAKE_PROFIT_AFTER_MIN": ("None", "5", "2026-12-17 (Micah: 'once 30 cent profit is hit get out at 30 IF more than 5 "
+                                         "minutes since opening, otherwise let it run'): Schwab only"),
+        "STAGE3_TRAIL_RAW": ("False", "True", "2026-12-17: the Schwab runner's trail is a plain give-back from the raw best mid "
+                             "(Alpaca paper: the ratcheting, held-best trail of 18 Nov)"),
         "EXIT_REVERSAL_MODE": ("'structure'", "'off'", "2026-12-16 (Micah: 'too sensitive, getting out too early'): no structure "
-                               "or indicator exit on Schwab -- the floor and the resting target only (Alpaca paper: the 2-minute structure read)"),
+                               "or indicator exit on Schwab -- the floor, the take-profit timer and the resting target only "
+                               "(Alpaca paper: the 2-minute structure read)"),
         "SETUPS_BY_STRATEGY": ("{'A': ('ORB', 'ON_BREAK'), 'B': ('ON_BREAK', 'ORB'), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "
                                "'E': ('MA_BB_CHOP',), 'F': ('STOCK_ORB',)}",
                                "{'A': ('ORB', 'ON_BREAK'), 'B': ('ORB',), 'C': ('ES_BREAK',), 'D': ('MA_BB',), "
@@ -110,7 +113,9 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
     "45DTE": {
         "EXIT_DTE_ENABLED": ("True", "False", "2026-10-02: Schwab never force-closes on DTE; positions ride to expiration"),
         "MAX_LOSS_EXIT": ("True", "False", "2026-10-02: Schwab does not stop out at max loss (hits still feed the circuit breaker)"),
-        "PROFIT_FLOOR_MODE": ("'fixed'", "'trail'", "2026-10-02: Schwab exits on a tick trail instead of the fixed floor"),
+        "PROFIT_FLOOR_ENABLED": ("True", "False", "2026-12-17 (Micah: 'no closing losing trades, once open they stay open until 50% "
+                                 "max profit is hit or I close them manually'): no profit-floor trail on Schwab"),
+        "PROFIT_FLOOR_MODE": ("'fixed'", "'trail'", "2026-10-02: Schwab exits on a tick trail instead of the fixed floor (off since 2026-12-17)"),
         "PROFIT_FLOOR_ARM_PCT_OF_TARGET": ("0.85", "0.4", "2026-10-02: Schwab arms at 40% of the way to target, not 85%"),
     },
 }

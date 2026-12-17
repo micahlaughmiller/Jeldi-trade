@@ -542,3 +542,47 @@ def test_a_floor_at_the_arm_level_holds_there_and_closes_when_the_mark_moves_bac
     p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
     assert tick(pm, et(10, 13), 0.80, flat()) == [] and p.stage1_armed
     assert tick(pm, et(10, 14), 0.81, flat()) == []
+
+
+# ------------------------------------------------- 2026-12-17: the Schwab ladder (take-profit timer + raw 5-cent runner trail)
+
+def test_the_ladder_floors_at_15_takes_30_after_5_minutes_and_otherwise_runs_on_a_5_cent_trail(pm, broker, monkeypatch):
+    """2026-12-17 (Micah): "target 60 cent profit. 30 cent loss. once 20 cent profit is hit if retraces to 15 get out at 15. then once
+    30 cent profit is hit get out at 30 cent profit IF it's been more than 5 minutes since opening the trade, otherwise let it run. if
+    running either hit 60 cent target or wait for 5 cent profit retrace and get out there." Entry 1.00 on a $5 width at 10:00."""
+    monkeypatch.setattr(config, "B_PROFIT_TARGET", 0.60)
+    monkeypatch.setattr(config, "STAGE1_ARM_PCT", 0.04)
+    monkeypatch.setattr(config, "STAGE1_FLOOR_PCT", 0.03, raising=False)
+    monkeypatch.setattr(config, "STAGE1_FLOOR_AT_ARM", False, raising=False)
+    monkeypatch.setattr(config, "STAGE1_TRAIL_PCT", 0.05)
+    monkeypatch.setattr(config, "STAGE2_TARGET_PCT", 0.06)
+    monkeypatch.setattr(config, "STAGE2_FLOOR_ENABLED", False, raising=False)
+    monkeypatch.setattr(config, "STAGE2_TAKE_PROFIT_AFTER_MIN", 5, raising=False)
+    monkeypatch.setattr(config, "STAGE3_TRAIL_PCT", 0.01)
+    monkeypatch.setattr(config, "STAGE3_TRAIL_RAW", True, raising=False)
+    monkeypatch.setattr(config, "EXIT_REVERSAL_MODE", "off", raising=False)
+    # +0.20 arms a floor at +0.15
+    p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
+    assert p.target_price == 0.40                                                              # the resting target: credit - 0.60
+    assert tick(pm, et(10, 1), 0.80, flat()) == [] and p.stage1_armed
+    assert tick(pm, et(10, 2), 0.84, flat()) == []                                             # +0.16: holds
+    fills = tick(pm, et(10, 3), 0.85, flat())                                                  # +0.15: out
+    assert fills and fills[0]["exit_reason"] == "STAGE1_FLOOR"
+    # +0.30 inside the first 5 minutes: a runner -- 5 cents off the best takes it out, even after the 5 minutes have passed
+    p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
+    assert tick(pm, et(10, 4), 0.70, flat()) == [] and p.stage2_armed and p.stage2_runner
+    assert tick(pm, et(10, 7), 0.60, flat()) == []                                             # best +0.40, older than 5 min: still running
+    assert tick(pm, et(10, 8), 0.64, flat()) == []                                             # 4 cents back: holds
+    fills = tick(pm, et(10, 9), 0.65, flat())                                                  # 5 cents back: out at +0.35
+    assert fills and fills[0]["exit_reason"] == "STAGE3_TRAIL"
+    # +0.30 after the 5 minutes: taken at once
+    p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
+    assert tick(pm, et(10, 4, 59), 0.71, flat()) == [] and not p.stage2_armed                  # +0.29: not there yet
+    fills = tick(pm, et(10, 5), 0.70, flat())
+    assert fills and fills[0]["exit_reason"] == "STAGE2_TAKE_PROFIT" and not p.stage2_runner
+    # without the timer and the raw trail the 18 Nov stage 2 is back: +0.30 arms the held-best trail, nothing closes at +0.30
+    monkeypatch.setattr(config, "STAGE2_TAKE_PROFIT_AFTER_MIN", None, raising=False)
+    monkeypatch.setattr(config, "STAGE3_TRAIL_RAW", False, raising=False)
+    p = open_spread(pm, broker, strategy="B", credit=1.00, width=5.0)
+    assert tick(pm, et(10, 10), 0.70, flat()) == [] and p.stage2_armed and not p.stage2_runner
+    assert tick(pm, et(10, 11), 0.74, flat()) == []

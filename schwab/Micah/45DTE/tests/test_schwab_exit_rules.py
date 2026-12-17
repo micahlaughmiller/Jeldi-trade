@@ -2,8 +2,9 @@
 
 test_order_manager.py pins the rules so it means the same thing in both broker folders; this file does the
 opposite and runs against the real Schwab config, so editing a value there (or reverting it to the Alpaca
-defaults) fails here. The only exits are the GTC close at 50% of max profit and the 5-cent trail that arms
-40% of the way to that target; an under-water position rides to the target or to expiration."""
+defaults) fails here. The only exit is the GTC close at 50% of max profit (2026-12-17, Micah: "once open they stay
+open until 50% max profit is hit or I close them manually" -- the 5-cent trail that armed 40% of the way to the
+target is off); an under-water position rides to the target or to expiration."""
 
 from datetime import datetime, timedelta
 
@@ -37,7 +38,7 @@ def _open(env, credit=1.60, qty=2):
 def test_schwab_config_values():
     assert config_45dte.PROFIT_TARGET_PCT == 0.50
     assert config_45dte.EXIT_DTE_ENABLED is False and config_45dte.MAX_LOSS_EXIT is False
-    assert config_45dte.PROFIT_FLOOR_ENABLED is True and config_45dte.PROFIT_FLOOR_MODE == "trail"
+    assert config_45dte.PROFIT_FLOOR_ENABLED is False                                      # 2026-12-17: no trail, the GTC target or a hand close
     assert config_45dte.PROFIT_FLOOR_ARM_PCT_OF_TARGET == 0.40 and config_45dte.PROFIT_FLOOR_TRAIL_TICK == 0.05
     assert config_45dte.EXIT_PNL_BASIS == "prev_tick"      # official P/L = the tick before the close, like the 0DTE bots
 
@@ -49,18 +50,19 @@ def test_arm_level_is_forty_percent_of_the_way_to_the_target(env):
     assert om._profit_floor_arm_price(0.80) == 0.65
 
 
-def test_nickel_giveback_after_arming_banks_a_profit(env):
+def test_a_winner_that_gives_back_is_not_sold_it_rides_to_the_target(env):
+    """2026-12-17 (Micah: "once open they stay open until 50% max profit is hit or I close them manually"): the nickel give-back that
+    used to bank +80 here sells nothing now, and neither does a full reversal through entry."""
     clock, broker, om = env
     pos = _open(env)
-    set_chain(broker, 1.50, 0.30)    # 1.20 -> armed
+    set_chain(broker, 1.50, 0.30)    # 1.20: 20% of max profit, where the trail used to arm
     om.maintain()
-    set_chain(broker, 1.55, 0.30)    # 1.25 -> first nickel against
+    set_chain(broker, 1.55, 0.30)    # 1.25: the nickel against that used to close it
     om.maintain()
-    assert om.positions == []
-    rec = om.state["closed"][-1]
-    assert rec["exit_basis"] == "prev_tick" and rec["exit_debit"] == 1.20           # the tick before the 1.25 trigger
-    assert rec["realized_pl"] == pytest.approx((1.60 - 1.20) * 100 * 2)             # official: +80
-    assert rec["realized_pl_actual_fill"] == pytest.approx((1.60 - 1.25) * 100 * 2)  # the (fake) broker filled at 1.25
+    assert om.positions == [pos] and om.state["closed"] == []
+    set_chain(broker, 2.10, 0.30)    # 1.80: back through entry, a loser now
+    om.maintain()
+    assert om.positions == [pos] and om.state["closed"] == []
 
 
 def test_a_loser_rides_with_no_stop_and_no_dte_exit(env):

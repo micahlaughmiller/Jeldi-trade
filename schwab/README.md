@@ -2,9 +2,9 @@
 
 | Folder | Bot | Schwab login | Token file it uses | Account |
 |---|---|---|---|---|
-| `Micah\0dte` | 0DTE (B + F) | A | its own `token.json` (this IS login A) | chosen with `schwab_select_account.py` |
+| `Micah\0dte` | 0DTE (B + F) | A | its own `token.json` (this IS login A) | chosen with `schwab_select_account.py` **Not run since 21 Dec 2026** (Dawson is the live 0DTE bot); the folder stays: it is the code primary and where login A is renewed. |
 | `Micah\45DTE` | 45DTE | A | the newest login-A token (same app key as `Micah\0dte`) | `SCHWAB_ACCOUNT_LAST4` in `.env`, written by `schwab_select_account.py` |
-| `Dawson\0dte` | 0DTE (B + F) | A | the newest login-A token (same app key) | chosen with `schwab_select_account.py` |
+| `Dawson\0dte` | 0DTE (B + F) | A | the newest login-A token (same app key) | chosen with `schwab_select_account.py` **Started by `run_daily.cmd`** (21 Dec 2026): every weekday 08:25, restarts itself. |
 | `Ronnie\45DTE` | 45DTE | B | its own `token.json` (its own app key) | `SCHWAB_ACCOUNT_LAST4` in `.env`, written by `schwab_select_account.py` |
 | `45DTE` | 45DTE **paper** (sim) | A | the newest login-A token (same app key) | reads only; `SCHWAB_ACCOUNT_INDEX` in `.env` |
 
@@ -233,6 +233,47 @@ Micah: "change B strategy to wait for 30 min after open for the opening range to
   (`C_ENTRY_END_MIN`, 30 minutes) and F its own per-ticker range; neither changed.
 - The start-of-day report prints the window ("opening range 09:30-10:00 ET, ORB entries from 10:00 to 12:00 ET").
 - Guard tests: `tests/test_schwab_adoption_rules.py` (30 / 30, B = ORB only, phase flips at 10:00, MOMENTUM signal at 10:04).
+
+## Dawson restarts himself at 08:25; Micah runs 45DTE only (21 Dec 2026)
+
+Micah: "I want Dawson to restart at 8:25 am every day so I don't have to start him, like Ronnie does, so they can just keep going
+and I just have to check in and restart for updates. I then want to set up Micah to run ONLY 45DTE like Ronnie and select the
+account to run from."
+
+### `run_daily.cmd` (the 0DTE folders)
+
+The 0DTE bot ends its own day at the hard stop (13:00 ET) and exits; `run_daily.py` is the window that stays up and starts it again.
+In `schwab\Dawson\0dte` (Command Prompt), once:
+
+    run_daily.cmd
+
+- Every weekday at **08:25 by the PC's clock** it runs `python scheduler.py` and waits for it. Started later than 08:25 on a weekday
+  with the day still on, it starts the bot at once (the bot handles a late start). `run_daily.cmd --at 08:20` moves the time.
+- Exit 0 (the bot ended its day: hard stop, the 2.5% goal, a weekend start) -> waits for the next weekday. Exit 2 (another copy of the
+  bot already runs) -> the same, and says so. Any other exit before 13:00 ET (a crash, a broker error, the clock check) -> starts it
+  again 60 s later, at most 3 times a day; the bot re-adopts its positions from its state file.
+- **Ctrl+C once** in that window: the bot closes what it holds and exits as it always did on Ctrl+C, then the wrapper stops without
+  restarting anything. Wait for both. To update: Ctrl+C, `git pull origin main`, `run_daily.cmd`.
+- One wrapper per folder (`logs\run_daily_dawson.lock`); every start and exit is appended to `logs\run_daily.log`. Weekends are
+  skipped by the wrapper; on a market holiday the bot itself finds nothing to do.
+- To survive a reboot without a hand start, a Task Scheduler entry that runs the file at log on (Command Prompt, as Micah):
+  `schtasks /create /tn "Dawson 0DTE" /tr "C:\Users\Micah\Trading-Automation\schwab\Dawson\0dte\run_daily.cmd" /sc onlogon /rl limited`
+  (`schtasks /delete /tn "Dawson 0DTE"` removes it). The entry opens the window at log on; the wrapper then waits for 08:25.
+- Tests: `tests/test_run_daily.py` (the schedule, the late start, the restart rules, Ctrl+C) with a fake clock and a fake process.
+
+### Micah's folder: 45DTE only
+
+- `schwab\Micah\0dte` is **not started any more**: Dawson is the live 0DTE bot. The folder stays in the repo -- it is the primary copy
+  of the shared 0DTE code (Dawson is its byte clone) and the place login A is renewed (`python schwab_login.py --force` there, which
+  Micah's 45DTE and Dawson's 0DTE both pick up). Do not delete it.
+- `schwab\Micah\45DTE` runs like Ronnie's: one window, `python run_45dte.py`, left up for weeks. To go live, in that folder:
+  1. `.env`: `SCHWAB_MODE=live` and `SCHWAB_LIVE_ORDERS=true` (same app key / secret as `..\0dte\.env`; no `SCHWAB_TOKEN_PATH` line).
+  2. `python schwab_select_account.py` and pick Micah's account (type its last 4 digits to confirm). It refuses an account another
+     person's bot is on (Dawson's); Micah's own 0DTE selection does not count against it. `--show` prints what `.env` holds now.
+  3. `python run_45dte.py`. The START OF DAY report must read `account ...<Micah's digits> | token ...\Micah\0dte\token.json`.
+- No code changed for this: the folder already holds only the 45DTE bot and the selector (1 Dec). Still true and still unbuilt for
+  45DTE: no capital or contract cap (the tiers start at 3 contracts, 4% of equity per trade), and the official P/L is booked on the
+  tick before the exit (`EXIT_PNL_BASIS = "prev_tick"`), not the fill.
 
 ## 45DTE: nothing closes a position but the 50% target or a hand close (17 Dec 2026)
 

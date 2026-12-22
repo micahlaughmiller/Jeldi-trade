@@ -234,6 +234,22 @@ Micah: "change B strategy to wait for 30 min after open for the opening range to
 - The start-of-day report prints the window ("opening range 09:30-10:00 ET, ORB entries from 10:00 to 12:00 ET").
 - Guard tests: `tests/test_schwab_adoption_rules.py` (30 / 30, B = ORB only, phase flips at 10:00, MOMENTUM signal at 10:04).
 
+## The stop must hold 30 seconds; Schwab's net moves back to 40 cents (22 Dec 2026)
+
+Micah: "the exit is too sensitive. Trend is going up but getting out for small losses instead of holding" -> "add the confirmation.
+Move the Schwab stop back to 40 cents." The only exits that book a loss were the bot's +0.30 stop (on a single tick for B and C) and
+the stop-limit resting at Schwab at the same +0.30: on a 0.10-0.20-wide market one wide print took the trade out.
+
+- `STOP_CONFIRM_TIME_SEC = 30` in the Schwab 0DTE configs (Micah and Dawson): the mid must sit at or past entry + 0.30 for 30 real
+  seconds before the bot closes (log line `STAGE0 STOP candidate for Ns/30s`); a dip back under the stop resets the clock. A collapse
+  to 3x the distance (entry + 0.90, `STOP_HOLD_EMERGENCY_MULT`) still exits on the tick. F already confirmed 30 s (7 Oct).
+- `B_STOP_LOSS = 0.40` (C inherits): the stop-limit resting at Schwab triggers at entry + 0.40, limit + 0.55 -- the safety net if the
+  bot is down. At +0.30 Schwab would have fired on the very print the bot is now waiting out.
+- Worst case per contract: about $30-35 on a confirmed stop, $40-45 if the bot is down and Schwab's net catches it. Everything else
+  in the 17 Dec ladder is unchanged. Alpaca paper keeps 0 / 0.50 (both listed in `tools/check_sync.py`).
+- Guard test: `tests/test_schwab_adoption_rules.py` (1.00 credit rests 0.40 / 1.40 / 1.55; 1.30 held 30 s closes, a dip resets the
+  clock, 1.90 closes at once).
+
 ## Dawson restarts himself at 08:25; Micah runs 45DTE only (21 Dec 2026)
 
 Micah: "I want Dawson to restart at 8:25 am every day so I don't have to start him, like Ronnie does, so they can just keep going

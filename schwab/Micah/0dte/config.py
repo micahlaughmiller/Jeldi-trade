@@ -489,18 +489,24 @@ STOP_CONFIRM_SECONDS = 0
 #   STOP_CONFIRM_TIME_SEC      real seconds the price must stay at/above the stop before it closes. Wall-clock, unlike
 #                              STOP_CONFIRM_SECONDS (which is divided by TICK_SECONDS and so assumes a price every
 #                              tick -- F is priced only every F_PRICE_EVERY_SEC)
+# 2026-12-22 (Micah: "the exit is too sensitive, trend is going up but getting out for small losses" -> "add the confirmation"):
+# the bot's +0.30 stop must hold for 30 real seconds before it closes (B and C; F already confirms 30 s through F_BASE_TUNING),
+# so a single wide print on a 0.10-0.20-wide market no longer stops the trade. A collapse to STOP_HOLD_EMERGENCY_MULT x the
+# distance (+0.90) still exits on the tick. The stop-limit resting at Schwab moved back to +0.40 (B_STOP_LOSS) so it does not fire
+# on the same print first: the bot's confirmed +0.30 is the stop, Schwab's +0.40 the safety net if the bot is down. Alpaca paper: 0.
 STOP_MIN_HOLD_SEC = 0
 STOP_HOLD_EMERGENCY_MULT = 3.0
-STOP_CONFIRM_TIME_SEC = 0
+STOP_CONFIRM_TIME_SEC = 30      # Alpaca paper: 0 (listed in tools/check_sync.py)
 # 2026-11-18 (runner): the resting target at the broker is credit - 0.60 (a 1.00 credit rests a buy-to-close at 0.40; never below
 # 0.05). C, D, E inherit it; F scales its own per position. 2026-12-16: 0.30 for one day; 2026-12-17 (Micah: "target 60 cent
 # profit"): 0.60 again -- the ladder that gets there is in the staged-exit section (STAGE2_TAKE_PROFIT_AFTER_MIN and the rest).
 B_PROFIT_TARGET = 0.60
-# 2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out"): the stop-limit resting at Schwab triggers at entry + 0.30, the
+# 2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out"): the stop-limit resting at Schwab triggered at entry + 0.30, the
 # same level as the bot's own stage-0 stop (STAGE0_STOP_PCT 0.06 = $0.30 on $5), its limit 0.15 above (RESTING_STOP_LIMIT_PCT_OF_WIDTH).
-# It was 0.50 (0.10 behind the bot's $0.40 stop); a $0.40 stop plus the marketable close's slippage lost $45 on one contract on
-# 8 Dec 2026. Alpaca paper keeps 0.50 (listed in tools/check_sync.py).
-B_STOP_LOSS = 0.30
+# 2026-12-22 (Micah: "move the Schwab stop back to 40 cents"): the resting stop-limit triggers at entry + 0.40 (limit +0.55) -- the
+# safety net if the bot is down. The bot's own stop stays at +0.30 and now has to hold 30 s (STOP_CONFIRM_TIME_SEC above); at the
+# same +0.30 Schwab would have fired on the very print the bot is waiting out. Alpaca paper keeps 0.50 (listed in tools/check_sync.py).
+B_STOP_LOSS = 0.40
 # C, D: same target/stop as B by default. E: 5-cent target for the choppy-day variant; its stop
 # defaults to B's pending real tuning.
 C_PROFIT_TARGET = B_PROFIT_TARGET

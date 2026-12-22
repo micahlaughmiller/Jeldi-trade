@@ -74,8 +74,11 @@ INTENTIONAL_CONFIG_DIVERGENCE = {
                               "and the basis from Schwab's own $SPX price history (Alpaca paper: Yahoo)"),
         "STAGE0_STOP_PCT": ("0.08", "0.06", "2026-12-08 (Micah: '1 stop loss: 30 cents loss and then get out'): the Schwab bot's stop "
                             "is $0.30 on a $5 spread (Alpaca paper: $0.40)"),
-        "B_STOP_LOSS": ("0.5", "0.3", "2026-12-08: the stop-limit resting at Schwab triggers at the same +0.30 as the bot's stop -- "
-                        "one stop level (Alpaca paper: 0.50, and it never rests one)"),
+        "B_STOP_LOSS": ("0.5", "0.4", "2026-12-22 (Micah: 'move the Schwab stop back to 40 cents'): the stop-limit resting at Schwab "
+                        "is the safety net at +0.40 behind the bot's confirmed +0.30 stop (8-21 Dec: +0.30; Alpaca paper: 0.50, and it "
+                        "never rests one)"),
+        "STOP_CONFIRM_TIME_SEC": ("0", "30", "2026-12-22 (Micah: 'the exit is too sensitive ... add the confirmation'): on Schwab the "
+                                  "bot's stop must hold 30 real seconds before it closes (Alpaca paper: on the tick)"),
         "STAGE1_FLOOR_PCT": ("0.02", "0.03", "2026-12-17 (Micah: 'once 20 cent profit is hit if retraces to 15 get out at 15'): "
                              "Schwab floors at +0.15 (Alpaca paper: +0.10)"),
         "STAGE3_TRAIL_PCT": ("0.05", "0.01", "2026-12-17 (Micah: 'wait for 5 cent profit retrace and get out there'): a Schwab "

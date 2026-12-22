@@ -30,7 +30,7 @@ def test_the_shipped_trade_limits():
     limits, STOP_LOSS 0.30 -- Strategy A's stop: B, C and F still read B_STOP_LOSS."""
     assert config.MAX_TRADES_PER_DAY == 3 and config.MAX_TRADES_TOTAL_PER_DAY == 3 and config.MAX_CONSECUTIVE_LOSSES == 2
     assert config.LIMITS_BY_STRATEGY["A"] == {"MAX_TRADES_PER_DAY": 3, "MAX_CONSECUTIVE_LOSSES": 2, "COOLDOWN_MIN": 10}
-    assert config.STOP_LOSS == 0.30 and config.B_STOP_LOSS == 0.30 and config.C_STOP_LOSS == config.B_STOP_LOSS   # 2026-12-08: one stop
+    assert config.STOP_LOSS == 0.30 and config.B_STOP_LOSS == 0.40 and config.C_STOP_LOSS == config.B_STOP_LOSS   # 2026-12-22: Schwab's net at +0.40
     assert config.MAX_TRADES_PER_DAY_SHARED == {("B", "C"): 3}                       # B and C: at most 3 trades a day between them
 
 
@@ -45,7 +45,7 @@ def test_the_shipped_exit_ladder(tmp_path):
     """2026-12-17 (Micah): "target 60 cent profit. 30 cent loss. once 20 cent profit is hit if retraces to 15 get out at 15. then once
     30 cent profit is hit get out at 30 cent profit IF it's been more than 5 minutes since opening the trade, otherwise let it run. if
     running either hit 60 cent target or wait for 5 cent profit retrace and get out there." On the shipped Schwab config, a 1.00
-    credit on a $5 width entered at 10:00 rests 0.40 / 1.30 at the broker; no structure read. The 18 Nov runner package stays on
+    credit on a $5 width entered at 10:00 rests 0.40 / 1.40 at the broker; no structure read. The 18 Nov runner package stays on
     Alpaca paper."""
     import pytest
     from conftest import et
@@ -53,7 +53,7 @@ def test_the_shipped_exit_ladder(tmp_path):
     from journal import Journal
     from position_manager import PositionManager
     from test_staged_exit import TODAY, flat, open_spread, rising, tick, two_min
-    assert config.B_PROFIT_TARGET == 0.60 and config.C_PROFIT_TARGET == 0.60 and config.B_STOP_LOSS == 0.30
+    assert config.B_PROFIT_TARGET == 0.60 and config.C_PROFIT_TARGET == 0.60 and config.B_STOP_LOSS == 0.40
     assert config.STAGE0_STOP_PCT == 0.06 and config.STAGE1_ARM_PCT == 0.04 and config.STAGE1_FLOOR_PCT == 0.03
     assert config.STAGE1_FLOOR_AT_ARM is False and config.STAGE2_TARGET_PCT == 0.06 and config.STAGE2_FLOOR_ENABLED is False
     assert config.STAGE2_TAKE_PROFIT_AFTER_MIN == 5 and config.STAGE3_TRAIL_PCT == 0.01 and config.STAGE3_TRAIL_RAW is True
@@ -68,7 +68,7 @@ def test_the_shipped_exit_ladder(tmp_path):
         broker.set_chain("P", {7450.0: (2.4, 2.6), 7445.0: (1.4, 1.6)})
         pm = PositionManager(broker, Journal(tmp_path, "TEST"))
         p = open_spread(pm, broker, strategy="B", qty=1, credit=1.00, width=5.0)
-        assert (p.target_price, p.stop_price) == (0.40, 1.30)                                   # resting at Schwab: +0.60 target, -0.30 stop
+        assert (p.target_price, p.stop_price) == (0.40, 1.40)                                   # resting at Schwab: +0.60 target, -0.40 net
         assert tick(pm, et(10, 1), 0.80, flat()) == [] and p.stage1_armed                      # +0.20: floor at +0.15
         broken = two_min([(100, 101, 99.5, 100.8), (100.8, 101.5, 100.2, 101.2), (101.2, 101.8, 100.9, 101.5), (101.5, 101.9, 99.0, 99.3)])
         assert pm.on_tick(et(10, 2), {"B": 0.84}, rising(), None, broken) == []                 # +0.16 and a broken structure: holds
@@ -142,10 +142,11 @@ def test_schwab_runs_the_orb_machine_on_2_minute_candles_and_confirms_a_break_by
     assert signal == (strategy.BULLISH, t(10, 2), strategy.MOMENTUM)
 
 
-def test_schwab_has_one_stop_at_30_cents_for_the_bot_and_the_resting_order_alike(tmp_path):
-    """2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out"): on the shipped Schwab config a B spread sold at 1.00 on a $5
-    width rests target 0.40 (credit - 0.60) / stop 1.30 (limit 1.45) at the broker, and the bot's own stage-0 stop
-    fires at 1.30 too -- not at 1.29."""
+def test_schwab_stops_at_30_cents_after_30_seconds_with_schwabs_net_at_40(tmp_path):
+    """2026-12-08 (Micah: "1 stop loss: 30 cents loss and then get out") + 2026-12-22 ("the exit is too sensitive ... add the
+    confirmation. move the Schwab stop back to 40 cents"): on the shipped Schwab config a B spread sold at 1.00 on a $5 width
+    rests target 0.40 (credit - 0.60) / stop 1.40 (limit 1.55) at the broker; the bot's own stop is 1.30 but a print there must
+    hold 30 real seconds (a dip back below resets the clock); a collapse to 1.90 (3x the distance) exits on the tick."""
     import pytest
     from conftest import et
     from fake_broker import FakeBroker
@@ -153,7 +154,8 @@ def test_schwab_has_one_stop_at_30_cents_for_the_bot_and_the_resting_order_alike
     from position_manager import PositionManager
     from test_staged_exit import TODAY, flat, open_spread, tick
     assert config.STAGED_EXIT_ENABLED is True and config.STAGE0_STOP_PCT == 0.06 and config.STAGE_EXIT_FLOOR == 0.05
-    assert config.STOP_LOSS == 0.30 and config.B_STOP_LOSS == 0.30 and config.C_STOP_LOSS == 0.30
+    assert config.STOP_LOSS == 0.30 and config.B_STOP_LOSS == 0.40 and config.C_STOP_LOSS == 0.40
+    assert config.STOP_CONFIRM_TIME_SEC == 30 and config.STOP_MIN_HOLD_SEC == 0 and config.STOP_HOLD_EMERGENCY_MULT == 3.0
     assert config.RESTING_EXITS is True and config.RESTING_STOP_LIMIT_PCT_OF_WIDTH == 0.03
     mp = pytest.MonkeyPatch()
     mp.setattr(config, "RESTING_EXIT_POLL_SEC", 0, raising=False)
@@ -165,13 +167,20 @@ def test_schwab_has_one_stop_at_30_cents_for_the_bot_and_the_resting_order_alike
         broker.set_chain("P", {7450.0: (2.4, 2.6), 7445.0: (1.4, 1.6)})
         pm = PositionManager(broker, Journal(tmp_path, "TEST"))
         p = open_spread(pm, broker, strategy="B", qty=1, credit=1.00, width=5.0)
-        assert (p.target_price, p.stop_price, pm.resting_stop_limit(p)) == (0.40, 1.30, 1.45)
-        assert broker.oco_calls and (broker.oco_calls[0]["target"], broker.oco_calls[0]["stop"], broker.oco_calls[0]["limit"]) == (0.40, 1.30, 1.45)
-        assert tick(pm, et(10, 5), 1.29, flat()) == []
-        fills = tick(pm, et(10, 5, 1), 1.30, flat())
+        assert (p.target_price, p.stop_price, pm.resting_stop_limit(p)) == (0.40, 1.40, 1.55)
+        assert broker.oco_calls and (broker.oco_calls[0]["target"], broker.oco_calls[0]["stop"], broker.oco_calls[0]["limit"]) == (0.40, 1.40, 1.55)
+        assert tick(pm, et(10, 5, 0), 1.30, flat()) == []                                     # at the stop: the 30 s clock starts
+        assert tick(pm, et(10, 5, 20), 1.35, flat()) == []
+        assert tick(pm, et(10, 5, 25), 1.29, flat()) == []                                    # back under: the clock resets
+        assert tick(pm, et(10, 5, 30), 1.30, flat()) == []                                    # a new 30 s starts
+        assert tick(pm, et(10, 5, 59), 1.32, flat()) == []
+        held = tick(pm, et(10, 6, 0), 1.31, flat())                                           # 30 s at/over the stop: closed
+        p = open_spread(pm, broker, strategy="B", qty=1, credit=1.00, width=5.0)
+        collapse = tick(pm, et(10, 7, 0), 1.90, flat())                                       # 3x the distance: no waiting
     finally:
         mp.undo()
-    assert fills and fills[0]["exit_reason"] == "STOP_LOSS"
+    assert held and held[0]["exit_reason"] == "STOP_LOSS"
+    assert collapse and collapse[0]["exit_reason"] == "STOP_LOSS"
 
 
 def test_schwab_waits_10_minutes_after_any_close_before_any_strategy_opens_again():
